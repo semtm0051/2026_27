@@ -549,19 +549,441 @@ original image that is twice as wide and so, as convolution and
 pooling are repeated, the network is looking for features made out of
 features across larger and larger parts of the image.
 
-This is the whole basic idea, starting from the input we alternate
-convolution and pooling layers, typically using more than one
-channel. After each pooling layer, taking a square two-dimensional
-image as an example, the representation will correspond to an
-$n_m\times n_m\times f_m$ grid where $n_m$ is the shrunk dimension and
-$f_m$ is the number of channels; for the input itself the channels
-are the colours and so $f_1=3$. The next convolution will take a
-spatial patch and all $f_m$ channels as input, so $f_m$ is its
-$f_{\text{in}}$ and $f_{\text{out}}$ will be $f_{m+1}$. This repeats
-until we end with a small all-to-all network across all the remaining
-nodes, every position in every channel, that maps to an output layer;
-in the classic applications the output will be a softmax layer
-predicting a classification of the image.
+% the network picture shared by the three panels
+\newcommand{\lenetbase}{%
+  % input 32x32x3
+  \foreach \k in {2,...,0}
+    \draw[draw=black!60,fill=blue!15] (0+0.1*\k,-0.850+0.1*\k) rectangle ++(1.5,1.5);
+  \node[lab] at (0.85,-1.05) {input\strut\\$32{\times}32{\times}3$};
+  % conv 1: 28x28x6
+  \foreach \k in {5,...,0}
+    \draw[draw=black!60,fill=red!20] (2.15+0.07*\k,-0.825+0.07*\k) rectangle ++(1.3,1.3);
+  \node[lab] at (2.97,-1.05) {conv\strut\\$28{\times}28{\times}6$};
+  % pool 1: 14x14x6
+  \foreach \k in {5,...,0}
+    \draw[draw=black!60,fill=red!20] (4.25+0.07*\k,-0.500+0.07*\k) rectangle ++(0.65,0.65);
+  \node[lab] at (4.75,-1.05) {pool\strut\\$14{\times}14{\times}6$};
+  % conv 2: 10x10x16 (drawn as 8 channels)
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=orange!25] (6.4+0.05*\k,-0.425+0.05*\k) rectangle ++(0.5,0.5);
+  \node[lab] at (6.82,-1.05) {conv\strut\\$10{\times}10{\times}16$};
+  % pool 2: 5x5x16
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=orange!25] (8.3+0.05*\k,-0.300+0.05*\k) rectangle ++(0.25,0.25);
+  \node[lab] at (8.6,-1.05) {pool\strut\\$5{\times}5{\times}16$};
+  % all-to-all layers and output
+  \foreach \a in {-0.6,-0.3,...,0.7}
+    \foreach \b in {-0.3,0,...,0.4}
+      \draw[gray!50] (9.75,\a) -- (10.35,\b);
+  \foreach \y in {-0.6,-0.3,...,0.7} \draw[fill=green!20] (9.75,\y) circle (0.08);
+  \foreach \y in {-0.3,0,...,0.4} \draw[fill=green!45] (10.35,\y) circle (0.08);
+  \node[lab] at (10.05,-1.05) {dense\strut\\class};}
+
+\begin{figure}
+\begin{center}
+\begin{tikzpicture}[lab/.style={align=center,anchor=north,execute at begin node=\strut}]
+
+  % ---------------- (a) the whole network
+  \node[anchor=east] at (-0.3,0.1) {\textbf{(a)}};
+  \lenetbase
+
+  % ---------------- (b) the first convolution
+  \begin{scope}[shift={(0,-3.6)}]
+    \node[anchor=east] at (-0.3,0.1) {\textbf{(b)}};
+    \lenetbase
+    % one patch of the input mapped to one point in a channel
+    \draw[thick,violet] (0.45,0.05) rectangle ++(0.3,0.3);
+    \draw[violet] (0.75,0.35) -- (2.7,0.2);
+    \draw[violet] (0.75,0.05) -- (2.7,0.2);
+    \fill[violet] (2.7,0.2) circle (0.04);
+    \draw[thick,violet,dashed,rounded corners] (2.0,-1.0) rectangle (3.95,0.95);
+  \end{scope}
+
+  % ---------------- (c) the first pooling
+  \begin{scope}[shift={(0,-7.2)}]
+    \node[anchor=east] at (-0.3,0.1) {\textbf{(c)}};
+    \lenetbase
+    % one 2x2 block of a channel pooled to one point
+    \draw[thick,violet] (2.95,-0.05) rectangle ++(0.3,0.3);
+    \draw[violet] (3.25,0.25) -- (4.6,0.1);
+    \draw[violet] (3.25,-0.05) -- (4.6,0.1);
+    \fill[violet] (4.6,0.1) circle (0.04);
+    \draw[thick,violet,dashed,rounded corners] (4.1,-1.0) rectangle (5.4,0.95);
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+\caption{A simple convolutional network, with the sizes used in
+  LeCun's LeNet-5 (1998). In \textbf{(a)} we see the whole network:
+  the input is a $32\times 32$ image with three colour channels,
+  convolution and pooling layers alternate and at the end an ordinary
+  all-to-all network, labelled dense, picks the class; each layer is
+  drawn as a stack of channels and labelled with its width, height and
+  number of channels, though the sixteen channels of the later layers
+  are drawn as eight to keep the picture readable. In \textbf{(b)} the
+  first convolution layer is picked out: a $5\times 5$ kernel maps
+  each patch of the input, across all three channels, to a single
+  point in one of the six output channels and, since there is no
+  padding, the channels are $28\times 28$. In \textbf{(c)} the first
+  pooling layer is picked out: each $2\times 2$ block in a channel is
+  replaced by a single point, halving the width and height to
+  $14\times 14$ while leaving the number of channels
+  unchanged.\label{fig:lenet}}
+\end{figure}
+
+This is the whole basic idea, we have feature maps to allow the
+network to learn about features where ever the appear in the
+picture\footnote{You'll note the CNN elegant incorporates
+`translational invariance', the feature can appear anywhere in the
+image, but not scaling invariance, things can be close or far away, or
+rotational invariance; it is tempting to make a whole science of
+looking at invariance structures when designing neural networks, this
+was very much a thing before transformers distracted everyone, but it
+does point to a human ability to understand some of the `physics of
+the world of images' and to transfer it to inference in a way that
+allows learning from smaller corpora than networks require.}.
+Starting from the input we alternate convolution and pooling layers,
+typically using more than one channel. This is sketched for an example
+in Fig.~ref{fig:lenet}. After each pooling layer, taking a square
+two-dimensional image as an example, the representation will
+correspond to an $n_m\times n_m\times f_m$ grid where $n_m$ is the
+shrunk dimension and $f_m$ is the number of channels; for the input
+itself the channels are the colours and so $f_1=3$. The next
+convolution will take a spatial patch and all $f_m$ channels as input,
+so $f_m$ is its $f_{\text{in}}$ and $f_{\text{out}}$ will be
+$f_{m+1}$. This repeats until we end with a small all-to-all network
+across all the remaining nodes, every position in every channel, that
+maps to an output layer; in the classic applications the output will
+be a softmax layer predicting a classification of the image.
+
+\subsection*{A CNN for MNIST}
+
+\begin{figure}
+\begin{center}
+\includegraphics[width=0.85\textwidth]{mnist_grid.png}
+\end{center}
+\caption{Example MNIST images: handwritten digits, zero to nine, each
+  a $28\times 28$ greyscale image (LeCun et al., 1998).\label{fig:mnist}}
+\end{figure}
+
+To see all this working it is useful to have a small example and the
+traditional one is MNIST, shown in Fig.~\ref{fig:mnist}; this is a
+collection of handwritten digits, zero to nine, with 60,000 images for
+training and 10,000 for testing, each of them $28\times 28$ pixels in
+greyscale, so the input has just the one channel. MNIST is the `hello
+world' of image classification, as a challenge it is far too easy to
+be interesting these days, but it is small enough to train on a laptop
+in a minute or two and that makes it a good place to try things out.
+
+\begin{figure}
+\begin{center}
+\begin{tikzpicture}[lab/.style={align=center,anchor=north,execute at begin node=\strut}]
+
+  % input 28x28x1
+  \draw[draw=black!60,fill=blue!15] (0,-0.65) rectangle ++(1.3,1.3);
+  \node[lab] at (0.65,-1.05) {input\strut\\$28{\times}28{\times}1$};
+
+  % conv 1: 28x28x8
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=red!20] (1.75+0.06*\k,-0.86+0.06*\k) rectangle ++(1.3,1.3);
+  \node[lab] at (2.46,-1.05) {conv\strut\\$28{\times}28{\times}8$};
+  \draw[thick,violet] (0.4,0.05) rectangle ++(0.2,0.2);
+  \draw[violet] (0.6,0.25) -- (2.3,0.15);
+  \draw[violet] (0.6,0.05) -- (2.3,0.15);
+  \fill[violet] (2.3,0.15) circle (0.04);
+
+  % pool 1: 14x14x8
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=red!20] (3.9+0.06*\k,-0.535+0.06*\k) rectangle ++(0.65,0.65);
+  \node[lab] at (4.43,-1.05) {pool\strut\\$14{\times}14{\times}8$};
+
+  % conv 2: 14x14x16 (drawn as 8 channels)
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=orange!25] (5.75+0.06*\k,-0.535+0.06*\k) rectangle ++(0.65,0.65);
+  \node[lab] at (6.29,-1.05) {conv\strut\\$14{\times}14{\times}16$};
+
+  % pool 2: 7x7x16
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=orange!25] (7.75+0.06*\k,-0.375+0.06*\k) rectangle ++(0.33,0.33);
+  \node[lab] at (8.12,-1.05) {pool\strut\\$7{\times}7{\times}16$};
+
+  % dense to 10 outputs
+  \foreach \y in {-0.675,-0.525,...,0.7}
+    \draw[gray!50] (9.35,0) -- (9.95,\y);
+  \fill[gray!50] (9.35,0) circle (0.04);
+  \foreach \y in {-0.675,-0.525,...,0.7} \draw[fill=green!45] (9.95,\y) circle (0.06);
+  \node[lab] at (9.65,-1.05) {dense\strut\\10 digits};
+\end{tikzpicture}
+\end{center}
+\caption{A small CNN for MNIST: two convolution layers with $3\times
+  3$ kernels, padded so that the channels keep their size, each
+  followed by a ReLU and $2\times 2$ max pooling, and then a single
+  all-to-all layer to the ten digits. The sixteen channels in the
+  second half are drawn as eight.\label{fig:mnistcnn}}
+\end{figure}
+
+The network we will use, Fig.~\ref{fig:mnistcnn}, is about as small as
+a CNN can be while still deserving the name. There are two convolution
+layers, each with a $3\times 3$ kernel, stride one and a padding of
+one, so, from the formula above, the output is $n+2-3+1=n$ on each
+side and the channels stay the same size as the input; each
+convolution is followed by a ReLU and by $2\times 2$ max pooling. The
+first convolution has eight output channels and the second has
+sixteen, so the $28\times 28\times 1$ image becomes $28\times 28\times
+8$, is pooled to $14\times 14\times 8$, becomes $14\times 14\times 16$
+and is pooled to $7\times 7\times 16$; this is 784 nodes, which, as it
+happens, is the number we started with, and these go through a single
+all-to-all layer to ten outputs and a softmax. Counting parameters in
+the way described above, the first convolution has $8\times 1\times
+3\times 3+8=80$, the second has $16\times 8\times 3\times 3+16=1168$
+and the all-to-all layer has $784\times 10+10=7850$, giving 9098 in
+all; almost all of the parameters are in the final all-to-all layer,
+the convolutions, which are doing most of the interesting work, are
+very cheap.
+
+\begin{figure}
+\begin{center}
+\includegraphics[width=0.7\textwidth]{filters.png}
+\end{center}
+\caption{The eight $3\times 3$ kernels learned by the first
+  convolution layer of the MNIST network, red and blue are weights of
+  opposite sign.\label{fig:filters}}
+\end{figure}
+
+For comparison we can train an all-to-all network with one hidden
+layer of twelve nodes, this has $784\times 12+12+12\times 10+10=9550$
+parameters, slightly more than the CNN. After three epochs of
+training, on the 10,000 test images:
+\begin{center}
+\begin{tabular}{lcc}
+ & parameters & test accuracy\\ \hline
+small CNN & 9,098 & 98.0\% \\
+all-to-all, one hidden layer of 12 & 9,550 & 93.2\% \\
+\end{tabular}
+\end{center}
+so the CNN gets about one image in fifty wrong where the all-to-all
+network gets about one in fifteen, and it does this with fewer
+parameters. It is worth being clear about why: the CNN is not more
+powerful than the all-to-all network in the sense of being able to
+represent more functions, if anything it is the other way around, it
+does better because its structure matches the structure of the data
+and so it doesn't waste its parameters, or its training examples,
+learning the same thing again and again. The eight kernels the first
+layer learned are shown in Fig.~\ref{fig:filters}; at $3\times 3$
+there is not much to see, but some of them, if you squint, are little
+edge detectors, with weights of one sign on one side and of the other
+sign on the other, which is what Hubel and Wiesel would have told us
+to expect.
+
+\subsection{Text!}
+
+\begin{figure}
+\begin{center}
+\begin{tikzpicture}[
+    neuron/.style={circle,draw,thick,minimum size=6mm,inner sep=0pt}]
+
+  % the token
+  \node (token) at (0,0) {people};
+
+  % one-hot column
+  \foreach \y in {1.5,1.0,0.5,-0.5,-1.0,-1.5}
+    \node at (2.6,\y) {$0$};
+  \node (one) at (2.6,0) {$1$};
+  \node at (2.6,2.1) {$\vdots$};
+  \node at (2.6,-1.95) {$\vdots$};
+  \draw[thick] (2.35,2.45) -- (2.25,2.45) -- (2.25,-2.35) -- (2.35,-2.35);
+  \draw[thick] (2.85,2.45) -- (2.95,2.45) -- (2.95,-2.35) -- (2.85,-2.35);
+  \draw[thick,red!75] (one) circle (0.2);
+
+  % token points to its entry
+  \draw[-{Stealth[length=2mm]},thick] (token) -- (2.38,0);
+
+  % embedding layer
+  \foreach \y/\s [count=\n] in {1.875/70,1.125/15,0.375/45,-0.375/90,-1.125/30,-1.875/60}
+    \node[neuron,fill=red!\s] (e\n) at (7.2,\y) {};
+  \foreach \n in {1,...,6}
+    \draw[thick,red!75] (2.82,0) -- (e\n);
+
+  % labels
+  \node[align=center,anchor=north] at (0,-2.6) {token};
+  \node[align=center,anchor=north] at (2.6,-2.6) {one-hot\\one entry per token};
+  \node[align=center,anchor=north] at (7.2,-2.6) {embedding\\a few hundred units};
+\end{tikzpicture}
+\end{center}
+\caption{Embedding a token. Each token is represented by a one-hot
+  vector, a vector with one entry for every token in the vocabulary
+  which is zero everywhere except for a one at the entry belonging to
+  that token; this is mapped, by a learned all-to-all layer with no
+  nonlinearity, to a much smaller embedding layer. Since only one
+  entry of the one-hot vector is non-zero only the weights leaving
+  that entry, the ones drawn in red, are used, so the embedding of a
+  token is just the list of weights leaving its entry and the layer
+  is really a look-up table with one learned vector for each
+  token.\label{fig:embedding}}
+\end{figure}
+
+\subsection*{Text!}
+
+Obviously the interpretation and production of language has been a
+goal of artificial intelligence from the very start. It is remarkable
+however, just how useful it has proved, not only can machines that can
+interpret and produce text respond to complex queries, they can think
+because they can think in language. Language is obviously a complex
+task; the sheer number of words, the context needed to interpret them,
+but language comes with one advantage; a canonical task that doesn't
+require hand labelling: next word prediction.
+
+Although we don't experience chatbots as performing next word
+prediction, and a whole set of technologies has gone into supporting a
+useful interaction between us and a large language model, the basic
+core machine is a statistical engine trained on next word
+prediction. The advantage, of course, is that it only requires text,
+the disadvantage is the one we mentioned before, it is a hard task.
+
+Historically, before neural networks, $n$-grams were used as a way to
+do next word prediction; an $n$-gram is a sequence of $n$ words and an
+$n$-gram model is an explicit calculation of
+$p(w_n|w_{n-1}w_{n-2}\ldots w_1)$ where $w_n$ is the next word and
+$w_{n-1}$ to $w_1$ are the preceding words; explicit calculation as in
+the probabilities were calculated by counting all the relevant
+combinations in a big corpus of text,
+\[
+p(w_n|w_{n-1}\ldots w_1)\approx
+\frac{\#(w_1 w_2\ldots w_n)}{\#(w_1 w_2\ldots w_{n-1})}
+\]
+where $\#$ counts how often the sequence appears in the corpus. The
+first example was given by the great Claude Shannon, a 2-gram that
+starts: ``THE HEAD AND IN FRONTAL ATTACK ON AN ENGLISH WRITER'', he
+never calculated the probabilities, he just opened a book on a random
+page and read until he found the word he was looking for, his $w_1$
+and then added the next word to the string, which is functionally
+equivalent to calculating the probabilities and then sampling from
+them. Now $n$-grams are just too hard to calculate, even for the
+4-gram with 10,000 words you would need to calculate $10^{16}$
+probabilities. This would require a huge amount of text, particularly
+since the distribution of word occurances is very uneven, following a
+Zipf distribution with the most common words occuring much more often
+than even fairly common words. To go beyond the $n$-gram the hope,
+which eventually proved correct, was that a neural network could work
+out something like $n$-grams on the representations of words rather
+than words themselves, so we are looking for the probability of, say a
+noun, given the previous word was an adjective and for a word about
+food given the most recent verb related to eating.
+
+So the idea is this, pieces of text are fed into the network and a
+probability distribution forms the output, this is a prediction as to
+what the next token is; a token is a word or a word fragment, this is
+discussed next, but for now imagine it is the next word: the
+prediction is tested against the actual next word and the network is
+updated using the usual machinery of back-propagation of a loss, which
+is typically cross-entropy loss or an elaboration of it.
+
+Of course, the text needs to be fed into the network; this is done in
+a pretty low-tech way and, indeed, any attempts to do anything
+cleverer has actually ended up being less convenient. The text is
+broken up into a set of tokens. Long ago the tokens were letters or
+ASCII characters, this was as big a list of tokens as computers could
+handle, later it was a list of words, 40,000 or whatever for
+English. These days there is a sort of mixture that sits between
+word-level tokenization, which can't handle unseen words and needs an
+enormous vocabulary, and character-level, which makes sequences very
+long and forces the model to learn spelling before anything else. It
+includes full words, word fragments, letters and special characters;
+it is often a long list because modern transformers handle lots of
+different languages and odd symbols, standard tokenizers would include
+most of the most frequent 10,000 words in English but after that the
+coverage could be much sparser.
+
+The usual way to make the list of tokens, and to use it, is called
+byte-pair encoding. To make the list you start with a large amount of
+text and a vocabulary consisting only of the individual characters;
+you then find the pair of adjacent tokens that occurs most often in
+the text, merge that pair into a single new token which is added to
+the vocabulary, and do this again and again, so that common pairs of
+letters become tokens, then common fragments and then common words,
+stopping when the vocabulary has reached whatever size has been
+decided on, 50,257 for GPT-2. The list of merges, in the order they
+were made, is kept and it is this that is used to tokenize a new piece
+of text: the text is first split at the spaces, with each space
+attached to the start of the word that follows it, each word is
+broken into its individual characters and then the merges are applied
+to it in the same order they were learned until no more of them
+apply. This means a common word ends up as a single token and a rare
+one is left in pieces, though the pieces are whatever the merge order
+happens to produce and need not be the longest pieces available, or
+the pieces a linguist would choose. In the tokenizer used in GPT-2 the
+phrase ``Ships at a distance'' is split into
+S+hips+\_at+\_a+\_distance; the words include the preceding space but
+``Ships'' gets split and it would be the job of the network to work
+out that S+hips is semantically equivalent to \_ships. Finding a good
+tokenizer is a distinct step before training the network, it is done
+first.
+
+Anyway, having made a big list of tokens, each token in a piece of
+text is mapped to a \textsl{one hot} vector, a vast vector of zeros
+with just one `1' corresponding to the token the vector represents, so
+if ``hips'' is token 5748 then the one-hot vector representing
+``hips'' would be zero everywhere except at entry 5748, this would be
+one. The output vector, the vector predicting the next word, in some
+sense lives in the same space, but will be a vector of probabilities,
+so $p_i$ is the probability the next token is the token with id $i$;
+$p_{5748}$ in our example, would be the probability the next token is
+``hips''. Clearly the size of the one-hot vector cannot determine the
+size of the layers of the network, the one-hot is mapped to an
+embedding layer, a representation of the token the network will
+learn, as illustrated in Fig.~\ref{fig:embedding}.
+
+\begin{figure}
+\begin{center}
+\begin{tikzpicture}[
+    word/.style={inner sep=0.5pt,anchor=base west},
+    neuron/.style={circle,draw,thick,minimum size=6mm,inner sep=0pt,fill=red!25},
+    edge/.style={gray!45}]
+
+  % the words, run along the top
+  \node[word] (w1) at (0,0) {like};
+  \foreach \w [count=\i from 2, remember=\i as \j (initially 1)] in
+      {most,people,i,lived,for,a,long,time,with,my,mother,and}
+    \node[word] (w\i) at ([xshift=0.07cm]w\j.base east) {\w};
+  \node[word] (w14) at ([xshift=0.07cm]w13.base east) {\_\_\_};
+
+  % hidden layer, centred under the sentence
+  \path (w1.west) -- (w14.east) coordinate[midway] (mid);
+  \foreach \h in {1,...,5}
+    \node[neuron] (h\h) at ([xshift=(\h-3)*1.1cm,yshift=-2.0cm]mid) {};
+
+  % all to all: every word to every hidden unit
+  \foreach \i in {1,...,13}
+    \foreach \h in {1,...,5}
+      \draw[edge] (w\i.south) -- (h\h);
+
+  % output
+  \node[draw,thick,rounded corners,fill=blue!10,inner sep=4pt] (out) at ([yshift=-3.6cm]mid) {father};
+  \foreach \h in {1,...,5}
+    \draw[edge] (h\h) -- (out);
+\end{tikzpicture}
+\end{center}
+\caption{Next word prediction with an all-to-all network. The text so
+  far runs along the top and every word in it is connected to every
+  node in the hidden layer, which is in turn connected to the output,
+  here shown as the single most likely next word though really it
+  would be a probability for every token in the vocabulary. For
+  simplicity we are treating the tokenization as if it corresponded to
+  words, so each token is a whole word and each word is a single
+  token; each word here also stands for its embedding, so each of the
+  lines leaving a word is really a whole set of weights, one for each
+  unit of the embedding.\label{fig:textall2all}}
+\end{figure}
+
+The na\"ive approach would be to use an all-to-all netword as in
+Fig.~\ref{fig:textall2all}; the idea here is that each token is mapped
+to its embedding and then into the network and, layers later, the
+prediction emerges. The problem is that the network will need to learn
+individually about the last word, the second last word, the word
+before that and so on and it would need to do it for all the different
+ways the network can get laid down on the text, so the next to last
+word could be ``and'' or ``mother'' or whatever, it could be a word
+from any part of the text. This is clearly a terrible way to work, the network has to learn lots of different things but is hampered by having to learn the same things, the semantic and syntactic meaning of ''parents'' lots of different times.
 
 
 \end{document}
+
