@@ -454,7 +454,7 @@ different locations.
   \draw[violet,dashed] (4.5,0.75) -- (7.8,0.3);}
 \end{tikzpicture}
 \end{center}
-\caption{A cartoon of a convolutional network. Here there is a convolution layer that maps from the image to a feature map. The input to the convolution layer is a little patch of the image and this maps through the convolution layer to a node in the feature layer, the crucial point though is that convolution layer has the same in and out weights no matter where it is applied so it learns across all the examples of a feature and recognizes a feature no matter where it is and then `alerts' the node in the feature layer that codes for that location.\label{fig:conv}}
+\caption{A cartoon of a convolutional network. Here there is a convolution layer that maps from the image to a feature map. The input to the convolution layer is a little patch of the image and this maps through the convolution layer to a node in the feature layer, the crucial point though is that convolution layer has the same in and out weights, the kernel, no matter where it is applied so it learns across all the examples of a feature and recognizes a feature no matter where it is and then `alerts' the node in the feature layer that codes for that location.\label{fig:conv}}
 \end{figure}
 
 The solution is to have a convolution layer, this is a small layer
@@ -464,15 +464,104 @@ the image itself, but in a CNN there are multiple layers and so the
 input might be another hidden layer. Anyway, as illustrated in
 Fig.~\ref{fig:conv}, the convolution layer doesn't map from the whole
 image, its input is a small patch in the image and the location of
-this patch determined where its output maps to, the convotion layer
-proves a parameterized and learnable map from local regions in the
-image to a point in the next layer, the feature space.
+this patch determines where its output maps to, the convolution layer
+provides a parameterized and learnable map from local regions in the
+image to a point in the next layer, the feature space; indeed this is
+the easiest way to think about it, it is a learnable map from patch to
+point that is used for all the patches to give a map from layer to
+layer. The small set of weights that gets reused in this way is called
+the \emph{kernel}, also called the filter, and the grid of outputs it
+produces, one number for each position of the kernel, is called a
+\emph{channel}, also called a feature map or, as I have been calling
+it, a feature.
 
-In mathematical terms the convolution layer gives a map that looks like
+In mathematical terms, if $h_{x,y}$ is the input at position $(x,y)$
+and $W$ is the kernel, then for a $3\times 3$ kernel the convolution is
 \[
-h^{c}_{ij}=\sigma\Big(\beta^{c}+\sum_{d=1}^{3}\,\sum_{k,l=0}^{r} w^{c}_{dkl}\;x^{d}_{i+k,\,j+l}\Big)
+a_{x,y}=\sum_{\delta_x=-1}^{1}\,\sum_{\delta_y=-1}^{1} h_{x+\delta_x,\,y+\delta_y}\,W_{\delta_x,\delta_y}
 \]
-where $h^c_{ij}$ gives the activation when the layer is applied to the patch anchored at $(i,j)$, it sums over the patch using the weights $w^c_{dkl}; $k$ and $l$ correspond to the nodes in the convolution layer and $x^d_{i+k,\, j+l}$ are the nodes that act as input. The $d$ index ranges of the three-dimensional colour space and $c$ allow from more that one convolution at each layer; so the convolutional layer will each patch and look for different features.
+where $a_{x,y}$ is what comes out when the kernel is centred on the
+patch at $(x,y)$ and the offsets $\delta_x$ and $\delta_y$ run over
+the patch; for a $k\times k$ kernel each sum would have $k$ terms
+instead of three. This is the bare convolution, in a network there is
+a bit more to it: the input usually has more than one channel, for an
+image the three colours, we usually want more than one output channel
+so that the layer can look for different features, and, as in any
+other layer, there is a bias and a nonlinearity, so
+\[
+a^{c}_{x,y}=b^{c}+\sum_{d=1}^{f_{\text{in}}}\,\sum_{\delta_x=-1}^{1}\,\sum_{\delta_y=-1}^{1} h^{d}_{x+\delta_x,\,y+\delta_y}\,W^{c,d}_{\delta_x,\delta_y}
+\]
+and the output of the layer is $\mathrm{ReLU}(a^{c}_{x,y})$. Here $d$
+labels the $f_{\text{in}}$ input channels and $c$ labels the
+$f_{\text{out}}$ output channels; each output channel has its own
+kernel, which is $k\times k$ in space but also stretches across all
+the input channels, and its own bias $b^c$. This means the number of
+trainable parameters in a convolution layer is $f_{\text{out}}\times
+f_{\text{in}}\times k\times k$ for the weights plus $f_{\text{out}}$
+for the biases and, importantly, this does not depend on the size of
+the image: a $5\times 5$ kernel taking a three-channel $32\times 32$
+image to six output channels has $6\times 3\times 5\times 5+6=456$
+parameters, whereas an all-to-all layer between the same two layers
+would have about fourteen and a half million.
+
+There are two other choices to make in a convolution layer. The
+\emph{stride} is the step between successive positions of the kernel,
+with stride one, as above, the kernel is centred on every position in
+turn, with stride $s$ it is only applied at every $s$th position in
+each direction; the \emph{padding} is a border of zeros, $p$ pixels
+wide, added around the input before the convolution so that the
+kernel can be centred on positions near the edge, without padding the
+kernel only goes where it fits entirely inside the input and so the
+output is smaller than the input. In general an $n\times n$ input, a
+$k\times k$ kernel, padding $p$ and stride $s$ give an output channel
+that is $\lfloor (n+2p-k)/s\rfloor+1$ on each side, so with stride one
+and no padding this is $n-k+1$ and a $3\times 3$ kernel, for example,
+would turn a $32\times 32$ image into $30\times 30$ channels.
+
+The convolution layer is usually followed by a pooling layer and this
+is even simpler, it has no parameters and learns nothing, it just
+makes each channel smaller. The idea is that the convolution layer
+has produced, for each channel $c$, a map recording how strongly that
+feature is present at each location in the image, but this is more
+precise than is useful; what matters is that there is, say, an edge
+roughly here, not that it sits at exactly this pixel, and so the
+pooling layer divides each channel into small non-overlapping blocks,
+typically two-by-two, and keeps only the largest value in each block,
+this is called \emph{max pooling}:
+\[
+p^{c}_{x,y}=\max_{\delta_x,\delta_y\in\{0,1\}}\, h^{c}_{2x+\delta_x,\,2y+\delta_y}
+\]
+where $h^c_{x,y}$ is now the output of the convolution layer,
+$p^c_{x,y}$ is the pooled activation and $c$ is the same index as
+before, each channel is pooled separately; counting the positions from
+zero, the factor of two is what stops the blocks overlapping, in the
+language of the last paragraph this is $2\times 2$ max pooling with
+stride two, and it means the pooled channel is half as wide and half
+as high as the one it came from. This does two useful things: the
+first is that moving a feature by a pixel will often leave the pooled
+activation unchanged, so the network becomes a little less fussy about
+exactly where things are, in much the way that the complex cells in
+visual cortex respond to an edge without much caring precisely where
+in their receptive field it falls; the second is that, since the
+channel has shrunk, a patch in the next convolution layer, though it
+is the same size counted in nodes, corresponds to a region of the
+original image that is twice as wide and so, as convolution and
+pooling are repeated, the network is looking for features made out of
+features across larger and larger parts of the image.
+
+This is the whole basic idea, starting from the input we alternate
+convolution and pooling layers, typically using more than one
+channel. After each pooling layer, taking a square two-dimensional
+image as an example, the representation will correspond to an
+$n_m\times n_m\times f_m$ grid where $n_m$ is the shrunk dimension and
+$f_m$ is the number of channels; for the input itself the channels
+are the colours and so $f_1=3$. The next convolution will take a
+spatial patch and all $f_m$ channels as input, so $f_m$ is its
+$f_{\text{in}}$ and $f_{\text{out}}$ will be $f_{m+1}$. This repeats
+until we end with a small all-to-all network across all the remaining
+nodes, every position in every channel, that maps to an output layer;
+in the classic applications the output will be a softmax layer
+predicting a classification of the image.
 
 
 \end{document}
