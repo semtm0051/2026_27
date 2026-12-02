@@ -982,7 +982,128 @@ individually about the last word, the second last word, the word
 before that and so on and it would need to do it for all the different
 ways the network can get laid down on the text, so the next to last
 word could be ``and'' or ``mother'' or whatever, it could be a word
-from any part of the text. This is clearly a terrible way to work, the network has to learn lots of different things but is hampered by having to learn the same things, the semantic and syntactic meaning of ''parents'' lots of different times.
+from any part of the text. This is clearly a terrible way to work, the
+network has to learn lots of different things but is hampered by
+having to learn the same things, the semantic and syntactic meaning of
+''parents'' lots of different times.
+
+Based on what we have seen already, we might suggest a CNN approach, a
+sort of widening set of feature maps that first aggregated pairs of
+words, catching a noun and its adjective, a verb and its object, then
+larger phrases and sentences and paragraphs and passages, capturing on
+the journey upwards elements of meaning and aspects of
+grammar. However, that is not how language works, the structure of
+language is complex and the dispersion of meaning and grammatical
+relationships does not follow clear rules of scale\footnote{Arguably
+images too suffer this problem, a way to capture the meaning of a
+scene is not obviously approached through the aggregation of larger
+and larger patches! Perhaps the interesting thing is not that CNNs
+don't work for language but the degree to which the do and don't work
+for images.}. Consider
+\begin{quote}
+  When Gregor Samsa awoke one morning from a night of uneasy dreams he found himself transformed in his bed into a giant insect.
+  \end{quote}
+It is easy to see that any network should spot that the ``he'' was
+more likely than ``she'' because Gregor is a man's name, but to spot
+that it needs to ignore the ``from a night of uneasy dreams'' in
+between, a complicated piece of long-range structure that would
+prevent a CNN-type architecture from learning some obvious rule in an
+easy transferrable way. Similarly, the word ``bed'' is clearly
+predicted by ``awoke'' but not by the closer ``tranformed''. The word
+``insect'', of course, would be difficult to predict, that is what
+makes the sense so memorable, but it is not completely unpredictable,
+it is a noun, it is something that can be giant or not-giant, it is
+singular. This is a complicated task, but not a hopeless one, even a
+surprising word is not without aspects of predictability.
+
+\begin{figure}
+\begin{center}
+\begin{tikzpicture}[
+    hid/.style={draw,thick,rounded corners,fill=red!20,minimum width=1.1cm,minimum height=0.7cm},
+    arr/.style={-{Stealth[length=2mm]},thick},
+    word/.style={text height=1.6ex,text depth=0.25ex}]
+
+  % what came before
+  \node at (-1.6,0) {$\cdots$};
+  \draw[arr] (-1.3,0) -- (-0.55,0);
+
+  \foreach \in/\out [count=\t] in {time/with,with/my,my/mother,mother/and} {
+    \pgfmathsetmacro\x{2.0*(\t-1)}
+    \node[word] (x\t) at (\x,1.7) {\in};
+    \node[hid] (h\t) at (\x,0) {$\mathbf{h}_{\t}$};
+    \node[word] (y\t) at (\x,-1.7) {\out};
+    \draw[arr] (x\t) -- (h\t);
+    \draw[arr] (h\t) -- (y\t);
+  }
+  % the last step, with the prediction boxed
+  \node[word] (x5) at (8.0,1.7) {and};
+  \node[hid] (h5) at (8.0,0) {$\mathbf{h}_5$};
+  \node[word,draw,rounded corners,fill=blue!10,inner sep=3pt,line width=0.8pt] (y5) at (8.0,-1.7) {father};
+  \draw[arr] (x5) -- (h5);
+  \draw[arr] (h5) -- (y5);
+
+  % the hidden state carried forward
+  \foreach \a/\b in {1/2,2/3,3/4,4/5}
+    \draw[arr] (h\a) -- (h\b);
+\end{tikzpicture}
+\end{center}
+\caption{A recurrent neural network reading a piece of text. The
+  network reads one token at a time, along the top, and at each
+  position it updates its hidden state $\mathbf{h}_t$, using the
+  current token and the previous hidden state $\mathbf{h}_{t-1}$, and
+  predicts the next token, along the bottom; the hidden state is what
+  carries forward everything that has been read so far. The same
+  weights are used at every position, so the vertical arrows into the
+  hidden state are all $\mathbf{U}$ acting on the embedding of the
+  token, the horizontal arrows are all $\mathbf{W}$ and the arrows out
+  are all $\mathbf{V}$ followed by a softmax. As before we are
+  treating the tokens as if they were words and showing the
+  prediction as a single word rather than a probability for every
+  token.\label{fig:rnn}}
+\end{figure}
+
+Historically the approach was to use a \textsl{recurrent neural
+  network}, an RNN. The idea here, based in part on an understanding
+of what happens in the brain, is that there is a working memory, a
+persistient representation of previous words, that forms part of
+computation. The idea is that there is just one network for predicting
+the next word; it is given two inputs, the previous word and a sort of
+internal state $h$ which was produced when the network was run on the
+word before last. Thus, at every position in the text the network
+produces a prediction of the next word and a memory, this memory, and
+the actual next word then form the input when the network is run at
+the next position in the text. Typically the memory $h$ is just the output layer, a schematic is given in Fig.~ref{fig:rnn} and mathematically a simple version would be
+If $\mathbf{x}_t$ is the one-hot vector for the token at position $t$,
+the recurrent network is
+\begin{align}
+\mathbf{e}_t &= \mathbf{E}\,\mathbf{x}_t \\
+\mathbf{h}_t &= \tanh\left(\mathbf{W}\mathbf{h}_{t-1}+\mathbf{U}\mathbf{e}_t+\mathbf{b}\right) \\
+\mathbf{p}_t &= \mathrm{softmax}\left(\mathbf{V}\mathbf{h}_t+\mathbf{c}\right)
+\end{align}
+with $\mathbf{h}_0=\mathbf{0}$. The first equation is the embedding,
+since $\mathbf{x}_t$ is one-hot $\mathbf{e}_t$ is just one column of
+the embedding matrix $\mathbf{E}$; the second updates the hidden
+state $\mathbf{h}_t$, which depends on the current token through
+$\mathbf{U}$ and on everything that came before through
+$\mathbf{W}\mathbf{h}_{t-1}$; the third turns the hidden state into a
+vector of probabilities, one for each token in the vocabulary, so
+that the $i$th entry of $\mathbf{p}_t$ is the probability that the
+token at position $t+1$ is the token with id $i$. The crucial point
+is that the parameters, $\mathbf{E}$, $\mathbf{W}$, $\mathbf{U}$,
+$\mathbf{V}$, $\mathbf{b}$ and $\mathbf{c}$, are the same at every
+position. The network is trained on the cross-entropy loss summed
+along the text,
+\begin{equation}
+L=-\sum_{t=1}^{T-1}\ln p_{t,\,i_{t+1}}
+\end{equation}
+where $i_{t+1}$ is the id of the token that actually came next.
+
+
+
+
+
+
+
 
 
 \end{document}
