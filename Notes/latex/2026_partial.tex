@@ -7,6 +7,7 @@
 \usepackage{fancyhdr}
 \usepackage{amsmath}
 \usepackage{amssymb}
+\usepackage{bm}
 \pagestyle{fancy}
 \lfoot{\texttt{semtm0051.github.io} }
 \lhead{Mathematical background note - partial derivatives - Conor}
@@ -207,7 +208,121 @@ the input $x$ and the derivative with respect to the bias is
 multiplied by one, as if the bias were a weight on an input that is
 always equal to one.
 
+Now we do the same calculation for a network with two layers; this
+will use the same convention as the lectures on back-propagation, one
+main difference is that lectures used row vectors raher than column
+vector, this is one of those things that you should not regard as a
+big deal, it is just a change of which index is summed:
+\begin{equation}
+  \mathbf{x}\mathbf{W}=\sum_k x_kW_{kj}
+\end{equation}
 
+In this example the network takes an input $\mathbf{x}$, a row vector
+with entries $x_i$, and has one hidden layer:
+\begin{align}
+\mathbf{a}_1&=\mathbf{x}\mathbf{W}_1+\mathbf{b}_1, &
+\bm{\phi}_1&=\sigma(\mathbf{a}_1), &
+f&=\bm{\phi}_1\mathbf{W}_2+b_2, &
+L&=(f-y)^2 .
+\end{align}
+Here $\mathbf{a}_1$ is the input to the hidden layer, before the
+nonlinearity, $\bm{\phi}_1$ is its output, after the nonlinearity,
+with $\sigma$ applied to each entry separately, $f$ is the output of
+the network, a single number, and $L$ is the loss, which compares $f$
+to the target $y$. The first layer has a matrix of weights
+$\mathbf{W}_1$ and a row vector of biases $\mathbf{b}_1$, the second
+layer has a column vector of weights $\mathbf{W}_2$ and a single bias
+$b_2$. It is easiest to see what is going on if we write everything
+out in terms of the individual nodes, with $i$ labelling the inputs
+and $j$ labelling the hidden nodes:
+\begin{align}
+a_{1,j}&=\sum_i x_i W_{1,ij}+b_{1,j}, &
+\phi_{1,j}&=\sigma(a_{1,j}), &
+f&=\sum_j \phi_{1,j}W_{2,j}+b_2 .
+\end{align}
+We want the derivative of $L$ with respect to every weight and every
+bias. The idea is to start at the loss and work backwards through the
+network, one step at a time, at each step using the chain rule and
+the derivative calculated at the step before; this is
+backpropagation.
+
+\textbf{Step 1, the loss.} Since $L=(f-y)^2$,
+\begin{equation}
+\frac{\partial L}{\partial f}=2(f-y).
+\end{equation}
+
+\textbf{Step 2, the second layer.} The output $f$ depends on the
+weight $W_{2,j}$ only through the term $\phi_{1,j}W_{2,j}$ and so
+$\partial f/\partial W_{2,j}=\phi_{1,j}$; similarly $\partial
+f/\partial b_2=1$. By the chain rule
+\begin{align}
+\frac{\partial L}{\partial W_{2,j}}&=\frac{\partial L}{\partial f}\,\frac{\partial f}{\partial W_{2,j}}=\frac{\partial L}{\partial f}\,\phi_{1,j}, &
+\frac{\partial L}{\partial b_2}&=\frac{\partial L}{\partial f}.
+\end{align}
+This is just what we saw for a single node: the derivative with
+respect to a weight is the derivative coming from above multiplied by
+whatever that weight multiplies, and the bias behaves like a weight
+on an input that is always one.
+
+\textbf{Step 3, back to the hidden layer.} To go further back we need
+to know how the loss depends on the output of each hidden node. Again
+$f$ depends on $\phi_{1,j}$ only through the term
+$\phi_{1,j}W_{2,j}$, so $\partial f/\partial\phi_{1,j}=W_{2,j}$ and
+\begin{equation}
+\frac{\partial L}{\partial \phi_{1,j}}=\frac{\partial L}{\partial f}\,W_{2,j}.
+\end{equation}
+
+\textbf{Step 4, through the nonlinearity.} Since
+$\phi_{1,j}=\sigma(a_{1,j})$ and we know that
+$\sigma'(a)=\sigma(a)(1-\sigma(a))$,
+\begin{equation}
+\frac{\partial L}{\partial a_{1,j}}=\frac{\partial L}{\partial \phi_{1,j}}\,\sigma'(a_{1,j})=\frac{\partial L}{\partial \phi_{1,j}}\,\phi_{1,j}\left(1-\phi_{1,j}\right).
+\end{equation}
+Each hidden node only involves its own $a_{1,j}$, so there is no sum
+here, the derivative coming from above is just multiplied, node by
+node, by the slope of the nonlinearity at that node.
+
+\textbf{Step 5, the first layer.} Finally $a_{1,j}$ depends on the
+weight $W_{1,ij}$ only through the term $x_iW_{1,ij}$, so $\partial
+a_{1,j}/\partial W_{1,ij}=x_i$, and $\partial a_{1,j}/\partial
+b_{1,j}=1$, giving
+\begin{align}
+\frac{\partial L}{\partial W_{1,ij}}&=\frac{\partial L}{\partial a_{1,j}}\,x_i, &
+\frac{\partial L}{\partial b_{1,j}}&=\frac{\partial L}{\partial a_{1,j}}.
+\end{align}
+If we put all the steps together the derivative with respect to a
+weight in the first layer is
+\begin{equation}
+\frac{\partial L}{\partial W_{1,ij}}=2(f-y)\,W_{2,j}\,\phi_{1,j}\left(1-\phi_{1,j}\right)x_i
+\end{equation}
+which is a product of one factor for each step on the path from the
+loss back to the weight: the loss, the second layer, the
+nonlinearity and the input.
+
+In practice all this is done with vectors and matrices rather than
+node by node; the five steps become
+\begin{align}
+\frac{\partial L}{\partial f}&=2(f-y),\\
+\frac{\partial L}{\partial \mathbf{W}_2}&=\bm{\phi}_1^\top\,\frac{\partial L}{\partial f}, &
+\frac{\partial L}{\partial b_2}&=\frac{\partial L}{\partial f},\\
+\frac{\partial L}{\partial \bm{\phi}_1}&=\frac{\partial L}{\partial f}\,\mathbf{W}_2^\top,\\
+\frac{\partial L}{\partial \mathbf{a}_1}&=\frac{\partial L}{\partial \bm{\phi}_1}\odot\sigma'(\mathbf{a}_1),\\
+\frac{\partial L}{\partial \mathbf{W}_1}&=\mathbf{x}^\top\,\frac{\partial L}{\partial \mathbf{a}_1}, &
+\frac{\partial L}{\partial \mathbf{b}_1}&=\frac{\partial L}{\partial \mathbf{a}_1},
+\end{align}
+where $\odot$ means multiplying entry by entry. Each derivative has
+the same shape as the thing it is a derivative with respect to, so
+$\partial L/\partial\mathbf{W}_1$ is a matrix the same size as
+$\mathbf{W}_1$, with $\mathbf{x}^\top\,\partial L/\partial
+\mathbf{a}_1$ a column times a row. Nothing here depends on the
+nonlinearity being a sigmoid, for a ReLU the only change is in the
+fourth step, where $\sigma'(a_{1,j})$ is replaced by one if
+$a_{1,j}>0$ and zero if $a_{1,j}<0$, so the derivative is passed
+straight back through the nodes that are active and blocked at the
+ones that are not. With all the derivatives in hand the parameters
+are updated by gradient descent, $\mathbf{W}_1\leftarrow
+\mathbf{W}_1-\eta\,\partial L/\partial\mathbf{W}_1$ and likewise for
+the others.
 
 
 
