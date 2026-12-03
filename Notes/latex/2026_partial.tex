@@ -1,0 +1,148 @@
+\documentclass[12pt]{article}
+\usepackage{amsfonts, epsfig}
+\usepackage[authoryear]{natbib}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\pagestyle{fancy}
+\lfoot{\texttt{semtm0051.github.io} }
+\lhead{Mathematical background note - partial derivatives - Conor}
+\rhead{\thepage}
+\cfoot{}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usetikzlibrary{decorations.pathreplacing, calc}
+\usetikzlibrary{arrows.meta}
+
+\NewDocumentCommand{\onslide}{d<>}{} % cheating for code carried over from the slides!
+
+\usepackage{ifthen}
+\newboolean{nopics}
+\setboolean{nopics}{true}
+
+% let figures sit closer to where they are discussed
+\usepackage{placeins}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
+% the network picture shared by the three panels
+\newcommand{\lenetbase}{%
+  % input 32x32x3
+  \foreach \k in {2,...,0}
+    \draw[draw=black!60,fill=blue!15] (0+0.1*\k,-0.850+0.1*\k) rectangle ++(1.5,1.5);
+  \node[lab] at (0.85,-1.05) {input\strut\\$32{\times}32{\times}3$};
+  % conv 1: 28x28x6
+  \foreach \k in {5,...,0}
+    \draw[draw=black!60,fill=red!20] (2.15+0.07*\k,-0.825+0.07*\k) rectangle ++(1.3,1.3);
+  \node[lab] at (2.97,-1.05) {conv\strut\\$28{\times}28{\times}6$};
+  % pool 1: 14x14x6
+  \foreach \k in {5,...,0}
+    \draw[draw=black!60,fill=red!20] (4.25+0.07*\k,-0.500+0.07*\k) rectangle ++(0.65,0.65);
+  \node[lab] at (4.75,-1.05) {pool\strut\\$14{\times}14{\times}6$};
+  % conv 2: 10x10x16 (drawn as 8 channels)
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=orange!25] (6.4+0.05*\k,-0.425+0.05*\k) rectangle ++(0.5,0.5);
+  \node[lab] at (6.82,-1.05) {conv\strut\\$10{\times}10{\times}16$};
+  % pool 2: 5x5x16
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=orange!25] (8.3+0.05*\k,-0.300+0.05*\k) rectangle ++(0.25,0.25);
+  \node[lab] at (8.6,-1.05) {pool\strut\\$5{\times}5{\times}16$};
+  % all-to-all layers and output
+  \foreach \a in {-0.6,-0.3,...,0.7}
+    \foreach \b in {-0.3,0,...,0.4}
+      \draw[gray!50] (9.75,\a) -- (10.35,\b);
+  \foreach \y in {-0.6,-0.3,...,0.7} \draw[fill=green!20] (9.75,\y) circle (0.08);
+  \foreach \y in {-0.3,0,...,0.4} \draw[fill=green!45] (10.35,\y) circle (0.08);
+  \node[lab] at (10.05,-1.05) {dense\strut\\class};}
+
+\begin{document}
+
+\section*{Chain rule example} 
+
+\begin{quote}
+I found it difficult to go from the mathematical notation to knowing
+what to calculate on paper. For example, in $\partial g_i/\partial w_k$
+when $g(w)=Xw$, I got stuck on what the subscripts meant, which row to
+use, and what to hold fixed. Short worked examples that start with
+actual numbers and then show the same steps using symbols would
+help. I’d especially appreciate an example that applies the chain rule
+to a small neural network, from the forward pass through to the
+gradient for one weight.
+\end{quote}
+
+So lets start with the subscripts; matrix notation is a way to avoid
+writing down too many sums, but sometimes when we are doing actual
+calculations it is useful to shift back to index notation and ideally
+you should be comfortable with both. Here we have
+\begin{equation}
+  \mathbf{g}(\mathbf{w})=X\mathbf{w}
+\end{equation}
+Here $X$ is a matrix and $\mathbf{w}$ a vector, $X\mathbf{w}$ is also
+a vector, which we are calling $\mathbf{g}$\footnote{Here I am using
+the convention that vectors are written in bold; this is usually what
+mathematicians do but artificial intelligence has folk from
+mathematics, engineering and computer science and so the conventions
+get very mixed up. Engineers often bold matrices for example, computer
+scientists aren't good with notation at all since they often think of
+it as just a paper proxy for code where variable names are written
+according to all sorts of habits and traditions. Either way, it is
+good to be consistient in your own mathematics and tolerant of other
+people's inconsistency!}. In index terms this is
+\begin{equation}
+  g_i=\sum_k X_{ik}w_k
+\end{equation}
+so the matrix equation is just a way of saying we sum over the second
+index. Now we have the usual situation that variables are independent, so
+\begin{equation}
+  \frac{\partial w_i}{\partial w_j}=\delta_{ij}
+\end{equation}
+where the thing on the right hand side is the Kroneker delta, it is
+just a short hand for the answer being one if $i$ and $j$ are the same
+and zero otherwise:
+\begin{equation}
+  \delta_{ij}=\left\{\begin{array}{ll}1&i=j\\0&i\not= j\end{array}\right.
+\end{equation}
+so we are saying that the partial derivative of $w_i$ with itself is
+one and with any other $w_j$ it is zero, changing $w_j$ doesn't change
+$w_i$ is $i$ and $j$ are different.
+
+Now differentiation is linear, it doesn't care about the sum:
+\begin{equation}
+  \frac{\partial g_i}{\partial w_j}=  \frac{\partial}{\partial w_j}\left(\sum_k X_{ik}w_k\right) =\sum_k X_{ik}\frac{\partial w_k}{\partial w_j}
+\end{equation}
+where we have used that $X_{ij}$s don't depend on $w_i$s. Now
+\begin{equation}
+  \frac{\partial g_i}{\partial w_j}=\sum_j X_{ik}\frac{\partial w_k}{\partial w_j}=  \sum_k X_{ik}\frac{\partial w_k}{\partial w_j}=\sum_k X_{ik}\delta_{jk}=X_{ij}
+\end{equation}
+where the last bit comes about because all the terms in the sum over $k$ are zero except the one where $k=j$. So, now we have
+\begin{equation}
+  \frac{\partial g_i}{\partial w_j}=X_{ij}
+\end{equation}
+which, depending on your notational tolerance you might write as
+\begin{equation}
+  \frac{\partial \mathbf{g}}{\partial \mathbf{w}}=X
+\end{equation}
+This isn't a great notation since we are assuming the reader knows the
+top of the derivative goes with the first index in $X$ and the bottom
+with the second. It is, however, a notation you see people use. As a general point, for any matrix function $\mathbf{g}(\mathbf{w})$ the matrix we have just calculated is called the \textsl{Jacobian}:
+\begin{equation}
+  J_{ij}= \frac{\partial g_i}{\partial w_j}
+\end{equation}
+so what we have shown here is that for a linear function $g_i=\sum_k X_{ik}w_k$ the Jacobian is the same as the matrix in the multiplication:
+\begin{equation}
+  J_{ij}=X_{ij}
+\end{equation}
+
+
+
+
+\end{document}
