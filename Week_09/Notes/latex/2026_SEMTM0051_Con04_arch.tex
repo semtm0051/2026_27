@@ -24,11 +24,49 @@
 \newboolean{nopics}
 \setboolean{nopics}{true}
 
+% let figures sit closer to where they are discussed
+\usepackage{placeins}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
+% the network picture shared by the three panels
+\newcommand{\lenetbase}{%
+  % input 32x32x3
+  \foreach \k in {2,...,0}
+    \draw[draw=black!60,fill=blue!15] (0+0.1*\k,-0.850+0.1*\k) rectangle ++(1.5,1.5);
+  \node[lab] at (0.85,-1.05) {input\strut\\$32{\times}32{\times}3$};
+  % conv 1: 28x28x6
+  \foreach \k in {5,...,0}
+    \draw[draw=black!60,fill=red!20] (2.15+0.07*\k,-0.825+0.07*\k) rectangle ++(1.3,1.3);
+  \node[lab] at (2.97,-1.05) {conv\strut\\$28{\times}28{\times}6$};
+  % pool 1: 14x14x6
+  \foreach \k in {5,...,0}
+    \draw[draw=black!60,fill=red!20] (4.25+0.07*\k,-0.500+0.07*\k) rectangle ++(0.65,0.65);
+  \node[lab] at (4.75,-1.05) {pool\strut\\$14{\times}14{\times}6$};
+  % conv 2: 10x10x16 (drawn as 8 channels)
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=orange!25] (6.4+0.05*\k,-0.425+0.05*\k) rectangle ++(0.5,0.5);
+  \node[lab] at (6.82,-1.05) {conv\strut\\$10{\times}10{\times}16$};
+  % pool 2: 5x5x16
+  \foreach \k in {7,...,0}
+    \draw[draw=black!60,fill=orange!25] (8.3+0.05*\k,-0.300+0.05*\k) rectangle ++(0.25,0.25);
+  \node[lab] at (8.6,-1.05) {pool\strut\\$5{\times}5{\times}16$};
+  % all-to-all layers and output
+  \foreach \a in {-0.6,-0.3,...,0.7}
+    \foreach \b in {-0.3,0,...,0.4}
+      \draw[gray!50] (9.75,\a) -- (10.35,\b);
+  \foreach \y in {-0.6,-0.3,...,0.7} \draw[fill=green!20] (9.75,\y) circle (0.08);
+  \foreach \y in {-0.3,0,...,0.4} \draw[fill=green!45] (10.35,\y) circle (0.08);
+  \node[lab] at (10.05,-1.05) {dense\strut\\class};}
 
 \begin{document}
 
 \section*{Beyond all-to-all!} 
-
 
 So far all the networks we have looked at have been ``all to all'',
 every node from one layer is connected to each layer in the next, as
@@ -38,8 +76,7 @@ will look at some of these novel architectures, emphasising this
 story: progress has been made by moving away from all-to-all networks
 while retaining trust in the power of neural networks.
 
-
-\begin{figure}[b]
+\begin{figure}[htbp]
 \begin{center}
 \begin{tikzpicture}[
     neuron/.style={circle,draw,minimum size=6mm,inner sep=0pt},
@@ -75,9 +112,7 @@ while retaining trust in the power of neural networks.
 \caption{A cartoon of an all-to-all network. \label{fig:all-to-all}}
 \end{figure}
 
-
-
-
+\FloatBarrier
 \subsection*{A little historical context}
 
 The history of machine learning has seen a lot of variation in how
@@ -124,7 +159,7 @@ Anyway, all this meant that the 90s and the very early 2000s were
 spent on very bespoke approaches to data, support vector machines,
 kernel methods and graphical approaches represented a sort of
 unromantic approach to artificial intelligence. The idea was that
-there was no `magic' in machine learning, you got out what you put it,
+there was no `magic' in machine learning, you got out what you put in,
 if you wanted to perform inference on data you had to have a
 well-understood, unambitious approach to understanding it. This
 represented a lot of careful work that produced incremental progress,
@@ -141,20 +176,21 @@ was a heretical group of neural network enthusiasts, Hinton, LeCun,
 Bengio and their students; people who knew a bit of neuroscience and
 believed in neural computation, who kept working on neural
 networks. They believed that the basic ideas, networks,
-back-propagation, where good ones but they needed a few extra
-ingredients and perhaps a little more stucture, something more bespoke
+back-propagation, were good ones but they needed a few extra
+ingredients and perhaps a little more structure, something more bespoke
 than all-to-all networks but less tailored than the complicated
 schemes that were in fashion then. They wanted to give over to the
 unreasonable effectiveness of neural networks what networks could do
 well, even if we don't fully understand what they are doing, while
 adding a bit of structure and engineering insight. Ultimately, armed
-with lots of data, a bag of tricks, the understand that deep networks
+with lots of data, a bag of tricks, the understanding that deep networks
 are better at learning the structure of data and with the extra speed
-from GPUs, they were proved correct in they were proved correct in
+from GPUs, they were proved correct in
 2012, when AlexNet, a deep convolutional network trained on GPUs, won
 the ImageNet image classification challenge by a margin that left
 little room for argument.
 
+\FloatBarrier
 \subsection*{Convolutional neural networks}
 
 We tend to forget, but before GPT2 a lot of the focus in machine
@@ -164,13 +200,6 @@ in the context of multi-modal machines that link images in to language
 models; at the start of the deep-learning revolution the progress was
 being made in pure vision models.
 
-\begin{figure}
-\begin{center}
-\includegraphics[width=0.9\textwidth]{cifar_grid.png}
-\end{center}
-\caption{Example CIFAR images, harder and more useful than MNIST, but still a simple classification task. A truck is like a lorry but bigger. \label{fig:cifar}}
-\end{figure}
-
 To give some context a common challenge was the CIFAR-10 dataset,
 sixty thousand tiny colour images, $32\times32$ pixels, in ten
 classes: airplane, automobile, bird, cat, deer, dog, frog, horse,
@@ -179,6 +208,13 @@ ship, truck. That's 6,000 per class, split 50,000 for training and
 Fig.~\ref{fig:cifar}. As a vector each image is just
 $32\times32\times3=3072$ numbers, and the cat can be anywhere in the
 frame, any size, facing any way, against any background.
+
+\begin{figure}[htbp]
+\begin{center}
+\includegraphics[width=0.9\textwidth]{cifar_grid.png}
+\end{center}
+\caption{Example CIFAR images, harder and more useful than MNIST, but still a simple classification task. A truck is like a lorry but bigger. \label{fig:cifar}}
+\end{figure}
 
 One intuitive idea is that the classification of the image is the end point of a sort of hierarchy:
 \begin{center}
@@ -208,16 +244,41 @@ One intuitive idea is that the classification of the image is the end point of a
 \end{tikzpicture}
 \end{center}
 In this scheme the network will `build up' its idea of what the image
-is of by moving from towards higher and higher level concepts, it
+is of by moving towards higher and higher level concepts, it
 starts with basic local stuff, edges and blobs, areas of colour, in
 the next stage it ties them together to form more complicated shapes
-and still larger, most specific shapes and even components likes eyes
-or wheels before putting recognizing the image as a whole. In this
+and still larger, more specific shapes and even components like eyes
+or wheels before recognizing the image as a whole. In this
 scheme each stage only looks at a small neighbourhood of the stage
 before, but because the stages stack, what each unit ``sees'' of the
 original image grows as we go up.
 
-\begin{figure}
+This was widely believed to be the scheme used in the brain! In the
+late fifties Hubel and Wiesel performed a series of experiments using
+anaesthetised cats, using electrodes they recorded the activity of
+cells in the primary visual cortex, the part of the brain that deals
+with images in a fairly raw form. This is, perhaps surprisingly, at
+the back of the brain, as far from the eye as it could easily be; the
+visual signal has come from the eye and gone through thalamus where it
+undergoes some denoising and adjustment to correct for overall
+brightness, the signal then goes to visual cortex.
+
+In the primary visual cortex there are cells, called simple
+cells, that respond to the input in the way illustrated in
+Fig.~\ref{fig:h7w}; the visual cortex in many mammals, certainly in lots of mammals that hunt and have eyes on the front, or front-ish, of
+their head, is arranged topographically, different parts deal with
+different parts of the visual field and they are laid out sort of
+logically, with nearby cells corresponding to nearby parts of the
+field. These cells seem to be activated by edges, and are arranged in
+a circle, often called a pinwheel, for each location in the field, as
+you go around the pinwheel the preferred direction of the edge
+rotates. In this way the primary visual cortex seems to do just what
+we imagined above, it goes beyond the individual pixels, in this case
+the denoised and mildly aggregated inputs from individual retinal
+cells and finds local features and there is a mathematical
+explanation why edges are the right thing to code for.
+
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[spike/.style={thick,blue!70}]
 \foreach \row/\ang/\dx/\dy/\spk in {%
@@ -287,42 +348,27 @@ original image grows as we go up.
   orientation, in one small patch of the visual field. If the bar was somewhere else it wouldn't cause neural activity in that particular cell and the activity it causes depends on orientation. This is very much a schematic but if you look around for it there is a film of them performing the original experiment. \label{fig:h7w}}
 \end{figure}
 
-This was widely believed to be the scheme used in the brain! In the
-late fifties Hubel and Wiesel performed a series of experiments using
-anaesthetised cats, using electrodes they recorded the activity of
-cells in the primary visual cortex, the part of the brain that deals
-with images in a fairly raw form. This is, perhaps surprisingly, at
-the back of the brain, as far from the eye as it could easily be; the
-visual signal has come from the eye and gone through thalamus where it
-undergoes some denoising and adjustment to correct for overall
-brightness, the signal then goes to visual cortex.
-
-In the primary visual cortex there there are cells, called simple
-cells, that respond to the input in the way illustrated in
-Fig.~\ref{fig:h7w}; the visual cortex in many mammals, certainly is
-lots of mammals that hunt and have eyes on the front, or front-ish, of
-their head, is arranged topographically, different parts deal with
-different parts of the visual field and they are laid out sort of
-logically, with nearby cells corresponding to nearby parts of the
-field. These cells seem to be activated by edges, and are arranged in
-a circle, often called a pinwheel, for each location in the field, as
-you go around the pinwheel the prefered direction of the edge
-rotates. In this way the primary visual cortex seems to do just what
-we imagined above, it goes beyond the individual pixes, in this case
-the denoised and mildly aggregated inputs from individual retinal
-cells and finds local features and there is a mathematical
-explaination why edges are the right thing to code for.
-
 The rest of the story seems to sort of hold, cells along the visual
 pathway respond to more complex shapes and there are eventually cells
 that respond to specific objects; however, as with anything in the
 brain, this version of the story turns out to be complicated and, of
 course, we need to bear in mind that the brain isn't a deep network;
 it only takes a few hundred milliseconds to recognize things and at
-the speed the brain operates, this does allow for a huge number of
+the speed the brain operates, this doesn't allow for a huge number of
 layers.
 
-\begin{figure}
+Now let's imagine how this would work in practice; the problem with an all-to-all network, perhaps counterintuitively at first glance since
+an all-to-all network is homogeneous, is that it ignores the
+invariance structure of the image. If the first layer of the network
+is intended to learn small local features, we might expect these same
+local features to occur anywhere in the visual field, if an edge is
+likely to be worth learning in the upper left of the visual field it
+is probably going to need learning in the bottom right as well. This
+is illustrated in Fig.~\ref{fig:all2all} and is wasteful, the same
+thing gets learned again-and-again; the data is split across many
+different locations.
+
+\begin{figure}[htbp]
 \begin{center}
 \begin{tikzpicture}[neuron/.style={circle,draw,thick,minimum size=6mm,inner sep=0pt,fill=red!25}]
 
@@ -383,7 +429,7 @@ layers.
 \caption{If the all-to-all network learns small local features it has
   to learn the same features again and again for each location because
   it has weights for each location. Here we are imagining we have a
-  unit, the blue one, that learns a bar in the upper right of the
+  unit, the blue one, that learns a bar in the upper left of the
   visual field, shown on the left, the grid on the right represents
   its weights. This unit can't also spot the bar in the bottom right;
   this needs to also learn about bars and it needs its own weight. The
@@ -392,19 +438,25 @@ layers.
   appear anywhere.\label{fig:all2all}}
 \end{figure}
 
-Now lets imagine how this would work in practice; the problem with
-all-to-all network, perhaps counterintuitively at first glance since
-an all-to-all network is homogeneous, is that it ignores the
-invariance structure of the image. If the first layer of the network
-is intended to learn small local features, we might expect these same
-local features to occur anywhere in the visual field, if an edge is
-likely to be worth learning in the upper left of the visual field it
-is probably going to need learning in the bottom right as well. This
-is illustrated in Fig.~\ref{fig:all2all} and is wasteful, the same
-thing gets learned again-and-again; the data is split across many
-different locations.
+The solution is to have a convolution layer, this is a small layer
+that is used as a map but is applied to different patches. It is
+easiest to describe for the first convolution layer where the input is
+the image itself, but in a CNN there are multiple layers and so the
+input might be another hidden layer. Anyway, as illustrated in
+Fig.~\ref{fig:conv}, the convolution layer doesn't map from the whole
+image, its input is a small patch in the image and the location of
+this patch determines where its output maps to, the convolution layer
+provides a parameterized and learnable map from local regions in the
+image to a point in the next layer, the feature space; indeed this is
+the easiest way to think about it, it is a learnable map from patch to
+point that is used for all the patches to give a map from layer to
+layer. The small set of weights that gets reused in this way is called
+the \emph{kernel}, also called the filter, and the grid of outputs it
+produces, one number for each position of the kernel, is called a
+\emph{channel}, also called a feature map or, as I have been calling
+it, a feature.
 
-\begin{figure}
+\begin{figure}[htbp]
 \begin{center}
 \begin{tikzpicture}
   % ---------------- image: 8x8
@@ -456,24 +508,6 @@ different locations.
 \end{center}
 \caption{A cartoon of a convolutional network. Here there is a convolution layer that maps from the image to a feature map. The input to the convolution layer is a little patch of the image and this maps through the convolution layer to a node in the feature layer, the crucial point though is that convolution layer has the same in and out weights, the kernel, no matter where it is applied so it learns across all the examples of a feature and recognizes a feature no matter where it is and then `alerts' the node in the feature layer that codes for that location.\label{fig:conv}}
 \end{figure}
-
-The solution is to have a convolution layer, this is a small layer
-that is used as a map but is applied to different patches. It is
-easiest to describe for the first convolution layer where the input is
-the image itself, but in a CNN there are multiple layers and so the
-input might be another hidden layer. Anyway, as illustrated in
-Fig.~\ref{fig:conv}, the convolution layer doesn't map from the whole
-image, its input is a small patch in the image and the location of
-this patch determines where its output maps to, the convolution layer
-provides a parameterized and learnable map from local regions in the
-image to a point in the next layer, the feature space; indeed this is
-the easiest way to think about it, it is a learnable map from patch to
-point that is used for all the patches to give a map from layer to
-layer. The small set of weights that gets reused in this way is called
-the \emph{kernel}, also called the filter, and the grid of outputs it
-produces, one number for each position of the kernel, is called a
-\emph{channel}, also called a feature map or, as I have been calling
-it, a feature.
 
 In mathematical terms, if $h_{x,y}$ is the input at position $(x,y)$
 and $W$ is the kernel, then for a $3\times 3$ kernel the convolution is
@@ -549,37 +583,32 @@ original image that is twice as wide and so, as convolution and
 pooling are repeated, the network is looking for features made out of
 features across larger and larger parts of the image.
 
-% the network picture shared by the three panels
-\newcommand{\lenetbase}{%
-  % input 32x32x3
-  \foreach \k in {2,...,0}
-    \draw[draw=black!60,fill=blue!15] (0+0.1*\k,-0.850+0.1*\k) rectangle ++(1.5,1.5);
-  \node[lab] at (0.85,-1.05) {input\strut\\$32{\times}32{\times}3$};
-  % conv 1: 28x28x6
-  \foreach \k in {5,...,0}
-    \draw[draw=black!60,fill=red!20] (2.15+0.07*\k,-0.825+0.07*\k) rectangle ++(1.3,1.3);
-  \node[lab] at (2.97,-1.05) {conv\strut\\$28{\times}28{\times}6$};
-  % pool 1: 14x14x6
-  \foreach \k in {5,...,0}
-    \draw[draw=black!60,fill=red!20] (4.25+0.07*\k,-0.500+0.07*\k) rectangle ++(0.65,0.65);
-  \node[lab] at (4.75,-1.05) {pool\strut\\$14{\times}14{\times}6$};
-  % conv 2: 10x10x16 (drawn as 8 channels)
-  \foreach \k in {7,...,0}
-    \draw[draw=black!60,fill=orange!25] (6.4+0.05*\k,-0.425+0.05*\k) rectangle ++(0.5,0.5);
-  \node[lab] at (6.82,-1.05) {conv\strut\\$10{\times}10{\times}16$};
-  % pool 2: 5x5x16
-  \foreach \k in {7,...,0}
-    \draw[draw=black!60,fill=orange!25] (8.3+0.05*\k,-0.300+0.05*\k) rectangle ++(0.25,0.25);
-  \node[lab] at (8.6,-1.05) {pool\strut\\$5{\times}5{\times}16$};
-  % all-to-all layers and output
-  \foreach \a in {-0.6,-0.3,...,0.7}
-    \foreach \b in {-0.3,0,...,0.4}
-      \draw[gray!50] (9.75,\a) -- (10.35,\b);
-  \foreach \y in {-0.6,-0.3,...,0.7} \draw[fill=green!20] (9.75,\y) circle (0.08);
-  \foreach \y in {-0.3,0,...,0.4} \draw[fill=green!45] (10.35,\y) circle (0.08);
-  \node[lab] at (10.05,-1.05) {dense\strut\\class};}
+This is the whole basic idea, we have feature maps to allow the
+network to learn about features wherever they appear in the
+picture\footnote{You'll note the CNN elegantly incorporates
+`translational invariance', the feature can appear anywhere in the
+image, but not scaling invariance, things can be close or far away, or
+rotational invariance; it is tempting to make a whole science of
+looking at invariance structures when designing neural networks, this
+was very much a thing before transformers distracted everyone, but it
+does point to a human ability to understand some of the `physics of
+the world of images' and to transfer it to inference in a way that
+allows learning from smaller corpora than networks require.}.
+Starting from the input we alternate convolution and pooling layers,
+typically using more than one channel. This is sketched for an example
+in Fig.~\ref{fig:lenet}. After each pooling layer, taking a square
+two-dimensional image as an example, the representation will
+correspond to an $n_m\times n_m\times f_m$ grid where $n_m$ is the
+shrunk dimension and $f_m$ is the number of channels; for the input
+itself the channels are the colours and so $f_1=3$. The next
+convolution will take a spatial patch and all $f_m$ channels as input,
+so $f_m$ is its $f_{\text{in}}$ and $f_{\text{out}}$ will be
+$f_{m+1}$. This repeats until we end with a small all-to-all network
+across all the remaining nodes, every position in every channel, that
+maps to an output layer; in the classic applications the output will
+be a softmax layer predicting a classification of the image.
 
-\begin{figure}
+\begin{figure}[htbp]
 \begin{center}
 \begin{tikzpicture}[lab/.style={align=center,anchor=north,execute at begin node=\strut}]
 
@@ -630,40 +659,8 @@ features across larger and larger parts of the image.
   unchanged.\label{fig:lenet}}
 \end{figure}
 
-This is the whole basic idea, we have feature maps to allow the
-network to learn about features where ever the appear in the
-picture\footnote{You'll note the CNN elegant incorporates
-`translational invariance', the feature can appear anywhere in the
-image, but not scaling invariance, things can be close or far away, or
-rotational invariance; it is tempting to make a whole science of
-looking at invariance structures when designing neural networks, this
-was very much a thing before transformers distracted everyone, but it
-does point to a human ability to understand some of the `physics of
-the world of images' and to transfer it to inference in a way that
-allows learning from smaller corpora than networks require.}.
-Starting from the input we alternate convolution and pooling layers,
-typically using more than one channel. This is sketched for an example
-in Fig.~ref{fig:lenet}. After each pooling layer, taking a square
-two-dimensional image as an example, the representation will
-correspond to an $n_m\times n_m\times f_m$ grid where $n_m$ is the
-shrunk dimension and $f_m$ is the number of channels; for the input
-itself the channels are the colours and so $f_1=3$. The next
-convolution will take a spatial patch and all $f_m$ channels as input,
-so $f_m$ is its $f_{\text{in}}$ and $f_{\text{out}}$ will be
-$f_{m+1}$. This repeats until we end with a small all-to-all network
-across all the remaining nodes, every position in every channel, that
-maps to an output layer; in the classic applications the output will
-be a softmax layer predicting a classification of the image.
-
+\FloatBarrier
 \subsection*{A CNN for MNIST}
-
-\begin{figure}
-\begin{center}
-\includegraphics[width=0.85\textwidth]{mnist_grid.png}
-\end{center}
-\caption{Example MNIST images: handwritten digits, zero to nine, each
-  a $28\times 28$ greyscale image (LeCun et al., 1998).\label{fig:mnist}}
-\end{figure}
 
 To see all this working it is useful to have a small example and the
 traditional one is MNIST, shown in Fig.~\ref{fig:mnist}; this is a
@@ -674,7 +671,34 @@ world' of image classification, as a challenge it is far too easy to
 be interesting these days, but it is small enough to train on a laptop
 in a minute or two and that makes it a good place to try things out.
 
-\begin{figure}
+\begin{figure}[htbp]
+\begin{center}
+\includegraphics[width=0.85\textwidth]{mnist_grid.png}
+\end{center}
+\caption{Example MNIST images: handwritten digits, zero to nine, each
+  a $28\times 28$ greyscale image (LeCun et al., 1998).\label{fig:mnist}}
+\end{figure}
+
+The network we will use, Fig.~\ref{fig:mnistcnn}, is about as small as
+a CNN can be while still deserving the name. There are two convolution
+layers, each with a $3\times 3$ kernel, stride one and a padding of
+one, so, from the formula above, the output is $n+2-3+1=n$ on each
+side and the channels stay the same size as the input; each
+convolution is followed by a ReLU and by $2\times 2$ max pooling. The
+first convolution has eight output channels and the second has
+sixteen, so the $28\times 28\times 1$ image becomes $28\times 28\times
+8$, is pooled to $14\times 14\times 8$, becomes $14\times 14\times 16$
+and is pooled to $7\times 7\times 16$; this is 784 nodes, which, as it
+happens, is the number we started with, and these go through a single
+all-to-all layer to ten outputs and a softmax. Counting parameters in
+the way described above, the first convolution has $8\times 1\times
+3\times 3+8=80$, the second has $16\times 8\times 3\times 3+16=1168$
+and the all-to-all layer has $784\times 10+10=7850$, giving 9098 in
+all; almost all of the parameters are in the final all-to-all layer,
+the convolutions, which are doing most of the interesting work, are
+very cheap.
+
+\begin{figure}[htbp]
 \begin{center}
 \begin{tikzpicture}[lab/.style={align=center,anchor=north,execute at begin node=\strut}]
 
@@ -721,34 +745,6 @@ in a minute or two and that makes it a good place to try things out.
   second half are drawn as eight.\label{fig:mnistcnn}}
 \end{figure}
 
-The network we will use, Fig.~\ref{fig:mnistcnn}, is about as small as
-a CNN can be while still deserving the name. There are two convolution
-layers, each with a $3\times 3$ kernel, stride one and a padding of
-one, so, from the formula above, the output is $n+2-3+1=n$ on each
-side and the channels stay the same size as the input; each
-convolution is followed by a ReLU and by $2\times 2$ max pooling. The
-first convolution has eight output channels and the second has
-sixteen, so the $28\times 28\times 1$ image becomes $28\times 28\times
-8$, is pooled to $14\times 14\times 8$, becomes $14\times 14\times 16$
-and is pooled to $7\times 7\times 16$; this is 784 nodes, which, as it
-happens, is the number we started with, and these go through a single
-all-to-all layer to ten outputs and a softmax. Counting parameters in
-the way described above, the first convolution has $8\times 1\times
-3\times 3+8=80$, the second has $16\times 8\times 3\times 3+16=1168$
-and the all-to-all layer has $784\times 10+10=7850$, giving 9098 in
-all; almost all of the parameters are in the final all-to-all layer,
-the convolutions, which are doing most of the interesting work, are
-very cheap.
-
-\begin{figure}
-\begin{center}
-\includegraphics[width=0.7\textwidth]{filters.png}
-\end{center}
-\caption{The eight $3\times 3$ kernels learned by the first
-  convolution layer of the MNIST network, red and blue are weights of
-  opposite sign.\label{fig:filters}}
-\end{figure}
-
 For comparison we can train an all-to-all network with one hidden
 layer of twelve nodes, this has $784\times 12+12+12\times 10+10=9550$
 parameters, slightly more than the CNN. After three epochs of
@@ -774,53 +770,16 @@ edge detectors, with weights of one sign on one side and of the other
 sign on the other, which is what Hubel and Wiesel would have told us
 to expect.
 
-\subsection{Text!}
-
-\begin{figure}
+\begin{figure}[htbp]
 \begin{center}
-\begin{tikzpicture}[
-    neuron/.style={circle,draw,thick,minimum size=6mm,inner sep=0pt}]
-
-  % the token
-  \node (token) at (0,0) {people};
-
-  % one-hot column
-  \foreach \y in {1.5,1.0,0.5,-0.5,-1.0,-1.5}
-    \node at (2.6,\y) {$0$};
-  \node (one) at (2.6,0) {$1$};
-  \node at (2.6,2.1) {$\vdots$};
-  \node at (2.6,-1.95) {$\vdots$};
-  \draw[thick] (2.35,2.45) -- (2.25,2.45) -- (2.25,-2.35) -- (2.35,-2.35);
-  \draw[thick] (2.85,2.45) -- (2.95,2.45) -- (2.95,-2.35) -- (2.85,-2.35);
-  \draw[thick,red!75] (one) circle (0.2);
-
-  % token points to its entry
-  \draw[-{Stealth[length=2mm]},thick] (token) -- (2.38,0);
-
-  % embedding layer
-  \foreach \y/\s [count=\n] in {1.875/70,1.125/15,0.375/45,-0.375/90,-1.125/30,-1.875/60}
-    \node[neuron,fill=red!\s] (e\n) at (7.2,\y) {};
-  \foreach \n in {1,...,6}
-    \draw[thick,red!75] (2.82,0) -- (e\n);
-
-  % labels
-  \node[align=center,anchor=north] at (0,-2.6) {token};
-  \node[align=center,anchor=north] at (2.6,-2.6) {one-hot\\one entry per token};
-  \node[align=center,anchor=north] at (7.2,-2.6) {embedding\\a few hundred units};
-\end{tikzpicture}
+\includegraphics[width=0.7\textwidth]{filters.png}
 \end{center}
-\caption{Embedding a token. Each token is represented by a one-hot
-  vector, a vector with one entry for every token in the vocabulary
-  which is zero everywhere except for a one at the entry belonging to
-  that token; this is mapped, by a learned all-to-all layer with no
-  nonlinearity, to a much smaller embedding layer. Since only one
-  entry of the one-hot vector is non-zero only the weights leaving
-  that entry, the ones drawn in red, are used, so the embedding of a
-  token is just the list of weights leaving its entry and the layer
-  is really a look-up table with one learned vector for each
-  token.\label{fig:embedding}}
+\caption{The eight $3\times 3$ kernels learned by the first
+  convolution layer of the MNIST network, red and blue are weights of
+  opposite sign.\label{fig:filters}}
 \end{figure}
 
+\FloatBarrier
 \subsection*{Text!}
 
 Obviously the interpretation and production of language has been a
@@ -860,8 +819,8 @@ equivalent to calculating the probabilities and then sampling from
 them. Now $n$-grams are just too hard to calculate, even for the
 4-gram with 10,000 words you would need to calculate $10^{16}$
 probabilities. This would require a huge amount of text, particularly
-since the distribution of word occurances is very uneven, following a
-Zipf distribution with the most common words occuring much more often
+since the distribution of word occurrences is very uneven, following a
+Zipf distribution with the most common words occurring much more often
 than even fairly common words. To go beyond the $n$-gram the hope,
 which eventually proved correct, was that a neural network could work
 out something like $n$-grams on the representations of words rather
@@ -878,8 +837,7 @@ updated using the usual machinery of back-propagation of a loss, which
 is typically cross-entropy loss or an elaboration of it.
 
 Of course, the text needs to be fed into the network; this is done in
-a pretty low-tech way and, indeed, any attempts to do anything
-cleverer has actually ended up being less convenient. The text is
+a pretty low-tech way and, indeed, any attempt to do anything cleverer has actually ended up being less convenient. The text is
 broken up into a set of tokens. Long ago the tokens were letters or
 ASCII characters, this was as big a list of tokens as computers could
 handle, later it was a list of words, 40,000 or whatever for
@@ -925,14 +883,72 @@ if ``hips'' is token 5748 then the one-hot vector representing
 ``hips'' would be zero everywhere except at entry 5748, this would be
 one. The output vector, the vector predicting the next word, in some
 sense lives in the same space, but will be a vector of probabilities,
-so $p_i$ is the probability the next token is the token with id $i$;
+so $p_m$ is the probability the next token is the token with id $m$;
 $p_{5748}$ in our example, would be the probability the next token is
 ``hips''. Clearly the size of the one-hot vector cannot determine the
 size of the layers of the network, the one-hot is mapped to an
 embedding layer, a representation of the token the network will
 learn, as illustrated in Fig.~\ref{fig:embedding}.
 
-\begin{figure}
+\begin{figure}[htbp]
+\begin{center}
+\begin{tikzpicture}[
+    neuron/.style={circle,draw,thick,minimum size=6mm,inner sep=0pt}]
+
+  % the token
+  \node (token) at (0,0) {people};
+
+  % one-hot column
+  \foreach \y in {1.5,1.0,0.5,-0.5,-1.0,-1.5}
+    \node at (2.6,\y) {$0$};
+  \node (one) at (2.6,0) {$1$};
+  \node at (2.6,2.1) {$\vdots$};
+  \node at (2.6,-1.95) {$\vdots$};
+  \draw[thick] (2.35,2.45) -- (2.25,2.45) -- (2.25,-2.35) -- (2.35,-2.35);
+  \draw[thick] (2.85,2.45) -- (2.95,2.45) -- (2.95,-2.35) -- (2.85,-2.35);
+  \draw[thick,red!75] (one) circle (0.2);
+
+  % token points to its entry
+  \draw[-{Stealth[length=2mm]},thick] (token) -- (2.38,0);
+
+  % embedding layer
+  \foreach \y/\s [count=\n] in {1.875/70,1.125/15,0.375/45,-0.375/90,-1.125/30,-1.875/60}
+    \node[neuron,fill=red!\s] (e\n) at (7.2,\y) {};
+  \foreach \n in {1,...,6}
+    \draw[thick,red!75] (2.82,0) -- (e\n);
+
+  % labels
+  \node[align=center,anchor=north] at (0,-2.6) {token};
+  \node[align=center,anchor=north] at (2.6,-2.6) {one-hot\\one entry per token};
+  \node[align=center,anchor=north] at (7.2,-2.6) {embedding\\a few hundred units};
+\end{tikzpicture}
+\end{center}
+\caption{Embedding a token. Each token is represented by a one-hot
+  vector, a vector with one entry for every token in the vocabulary
+  which is zero everywhere except for a one at the entry belonging to
+  that token; this is mapped, by a learned all-to-all layer with no
+  nonlinearity, to a much smaller embedding layer. Since only one
+  entry of the one-hot vector is non-zero only the weights leaving
+  that entry, the ones drawn in red, are used, so the embedding of a
+  token is just the list of weights leaving its entry and the layer
+  is really a look-up table with one learned vector for each
+  token.\label{fig:embedding}}
+\end{figure}
+
+The na\"ive approach would be to use an all-to-all network as in
+Fig.~\ref{fig:textall2all}; the idea here is that each token is mapped
+to its embedding and then into the network and, layers later, the
+prediction emerges. The problem is that the network will need to learn
+individually about the last word, the second last word, the word
+before that and so on and it would need to do it for all the different
+ways the network can get laid down on the text, so the next to last
+word could be ``and'' or ``mother'' or whatever, it could be a word
+from any part of the text. This is clearly a terrible way to work, the
+network has to learn lots of different things but is hampered by
+having to learn the same things, the semantic and syntactic meaning of
+``mother'' lots of different times.
+
+\begin{figure}[htbp]
 \begin{center}
 \begin{tikzpicture}[
     word/.style={inner sep=0.5pt,anchor=base west},
@@ -974,19 +990,6 @@ learn, as illustrated in Fig.~\ref{fig:embedding}.
   unit of the embedding.\label{fig:textall2all}}
 \end{figure}
 
-The na\"ive approach would be to use an all-to-all netword as in
-Fig.~\ref{fig:textall2all}; the idea here is that each token is mapped
-to its embedding and then into the network and, layers later, the
-prediction emerges. The problem is that the network will need to learn
-individually about the last word, the second last word, the word
-before that and so on and it would need to do it for all the different
-ways the network can get laid down on the text, so the next to last
-word could be ``and'' or ``mother'' or whatever, it could be a word
-from any part of the text. This is clearly a terrible way to work, the
-network has to learn lots of different things but is hampered by
-having to learn the same things, the semantic and syntactic meaning of
-''parents'' lots of different times.
-
 Based on what we have seen already, we might suggest a CNN approach, a
 sort of widening set of feature maps that first aggregated pairs of
 words, catching a noun and its adjective, a verb and its object, then
@@ -998,7 +1001,7 @@ relationships does not follow clear rules of scale\footnote{Arguably
 images too suffer this problem, a way to capture the meaning of a
 scene is not obviously approached through the aggregation of larger
 and larger patches! Perhaps the interesting thing is not that CNNs
-don't work for language but the degree to which the do and don't work
+don't work for language but the degree to which they do and don't work
 for images.}. Consider
 \begin{quote}
   When Gregor Samsa awoke one morning from a night of uneasy dreams he found himself transformed in his bed into a giant insect.
@@ -1008,15 +1011,51 @@ more likely than ``she'' because Gregor is a man's name, but to spot
 that it needs to ignore the ``from a night of uneasy dreams'' in
 between, a complicated piece of long-range structure that would
 prevent a CNN-type architecture from learning some obvious rule in an
-easy transferrable way. Similarly, the word ``bed'' is clearly
-predicted by ``awoke'' but not by the closer ``tranformed''. The word
+easily transferable way. Similarly, the word ``bed'' is clearly
+predicted by ``awoke'' but not by the closer ``transformed''. The word
 ``insect'', of course, would be difficult to predict, that is what
-makes the sense so memorable, but it is not completely unpredictable,
+makes the sentence so memorable, but it is not completely unpredictable,
 it is a noun, it is something that can be giant or not-giant, it is
 singular. This is a complicated task, but not a hopeless one, even a
 surprising word is not without aspects of predictability.
 
-\begin{figure}
+Historically the approach was to use a \textsl{recurrent neural
+  network}, an RNN. The idea here, based in part on an understanding
+of what happens in the brain, is that there is a working memory, a
+persistent representation of previous words, that forms part of the computation. The idea is that there is just one network for predicting
+the next word; it is given two inputs, the previous word and a sort of
+internal state $\mathbf{h}$ which was produced when the network was run on the
+word before last. Thus, at every position in the text the network
+produces a prediction of the next word and a memory, this memory, and
+the actual next word then form the input when the network is run at
+the next position in the text. Typically the memory $\mathbf{h}$ is just the hidden layer of the
+network; a schematic is given in Fig.~\ref{fig:rnn} and
+mathematically a simple version is this: if $\mathbf{w}_t$ is the
+one-hot vector for the token at position $t$, the recurrent network is
+\begin{align}
+\mathbf{e}_t &= \mathbf{E}\,\mathbf{w}_t \\
+\mathbf{h}_t &= \tanh\left(\mathbf{W}\mathbf{h}_{t-1}+\mathbf{U}\mathbf{e}_t+\mathbf{b}\right) \\
+\mathbf{p}_t &= \mathrm{softmax}\left(\mathbf{R}\mathbf{h}_t+\mathbf{c}\right)
+\end{align}
+with $\mathbf{h}_0=\mathbf{0}$. The first equation is the embedding,
+since $\mathbf{w}_t$ is one-hot $\mathbf{e}_t$ is just one column of
+the embedding matrix $\mathbf{E}$; the second updates the hidden
+state $\mathbf{h}_t$, which depends on the current token through
+$\mathbf{U}$ and on everything that came before through
+$\mathbf{W}\mathbf{h}_{t-1}$; the third turns the hidden state into a
+vector of probabilities, one for each token in the vocabulary, so
+that the $m$th entry of $\mathbf{p}_t$ is the probability that the
+token at position $t+1$ is the token with id $m$. The crucial point
+is that the parameters, $\mathbf{E}$, $\mathbf{W}$, $\mathbf{U}$,
+$\mathbf{R}$, $\mathbf{b}$ and $\mathbf{c}$, are the same at every
+position. The network is trained on the cross-entropy loss summed
+along the text,
+\begin{equation}
+L=-\sum_{t=1}^{T-1}\ln p_{t,\,m_{t+1}}
+\end{equation}
+where $m_{t+1}$ is the id of the token that actually came next.
+
+\begin{figure}[htbp]
 \begin{center}
 \begin{tikzpicture}[
     hid/.style={draw,thick,rounded corners,fill=red!20,minimum width=1.1cm,minimum height=0.7cm},
@@ -1056,55 +1095,572 @@ surprising word is not without aspects of predictability.
   weights are used at every position, so the vertical arrows into the
   hidden state are all $\mathbf{U}$ acting on the embedding of the
   token, the horizontal arrows are all $\mathbf{W}$ and the arrows out
-  are all $\mathbf{V}$ followed by a softmax. As before we are
+  are all $\mathbf{R}$ followed by a softmax. As before we are
   treating the tokens as if they were words and showing the
   prediction as a single word rather than a probability for every
   token.\label{fig:rnn}}
 \end{figure}
 
-Historically the approach was to use a \textsl{recurrent neural
-  network}, an RNN. The idea here, based in part on an understanding
-of what happens in the brain, is that there is a working memory, a
-persistient representation of previous words, that forms part of
-computation. The idea is that there is just one network for predicting
-the next word; it is given two inputs, the previous word and a sort of
-internal state $h$ which was produced when the network was run on the
-word before last. Thus, at every position in the text the network
-produces a prediction of the next word and a memory, this memory, and
-the actual next word then form the input when the network is run at
-the next position in the text. Typically the memory $h$ is just the output layer, a schematic is given in Fig.~ref{fig:rnn} and mathematically a simple version would be
-If $\mathbf{x}_t$ is the one-hot vector for the token at position $t$,
-the recurrent network is
+RNNs worked, up to a point, but they have four problems. The first
+two come from the way the gradient has to travel back along the text:
+if a word $k$ positions back is to affect the prediction now, it does
+so through the chain of hidden states in between and so the gradient
+is a product of $k$ factors,
+\[
+\frac{\partial \mathbf{h}_t}{\partial \mathbf{h}_{t-k}}
+=\prod_{s=t-k+1}^{t}\mathrm{diag}\left(1-\mathbf{h}_s^2\right)\mathbf{W},
+\]
+one for each step; if these factors are mostly smaller than one the
+product shrinks exponentially with $k$, this is the \emph{vanishing
+gradient} problem and it means the network gets almost no signal
+telling it that something far back in the text mattered, so it never
+learns to use it, and if the factors are mostly bigger than one the
+same product blows up instead, the \emph{exploding gradient} problem,
+and training becomes unstable, with the occasional enormous update
+undoing everything that has been learned; the usual patch for this is
+to clip the gradient, to rescale it whenever it gets bigger than some
+threshold, but it is a patch. The third problem is that there is a
+bottleneck: everything the network knows about the text so far has to
+be squeezed into the single vector $\mathbf{h}_t$, which has a fixed
+size no matter how long the text is, and each new token has to be
+written into it on top of what is already there, so even without any
+trouble with gradients the early part of a long text tends to get
+overwritten. The fourth problem is more practical but in the end it
+mattered just as much, an RNN is strictly sequential, $\mathbf{h}_t$
+can't be calculated until $\mathbf{h}_{t-1}$ has been, so, although
+the weights are shared along the text just as the kernel is shared
+across an image, the calculation can't be done in parallel along the
+text in the way a convolution can across an image, and this makes
+training slow on exactly the hardware, GPUs, that made deep learning
+work in the first place.
+
+Again, talking historically, at first the focus was on the first two
+problems, the memory and stability problems rather than the final two, the
+bottleneck and parallel-calculation problem\footnote{There is a
+complicated story to tell about the bottleneck problem and it relates
+to the sparse autoencoder we looked at previously, it is possible the RNN tends
+to form sparse representations making its representational capacity
+lower; this only became clear in retrospect.}. There were a number of
+elegant attempts to solve the memory problems by introducing more than
+one type of memory. In the long short-term memory architecture, or
+LSTM, there is a second memory state, $\mathbf{c}$, which is changed
+by the rest of the network through a series of `gates'; a schematic
+is given in Fig.~\ref{fig:lstm} but only as a sort of artefact from
+the past, we aren't looking at this in detail.
+
+\begin{figure}[htbp]
+\begin{center}
+\begin{tikzpicture}[
+    gate/.style={draw,thick,fill=yellow!35,minimum width=0.75cm,minimum height=0.55cm,inner sep=1pt},
+    op/.style={circle,draw,thick,fill=red!15,minimum size=5mm,inner sep=0pt},
+    tnh/.style={draw,thick,rounded corners=5pt,fill=red!15,inner sep=2pt},
+    arr/.style={-{Stealth[length=2mm]},thick},
+    line/.style={thick}]
+
+  % the cell
+  \draw[rounded corners=8pt,fill=gray!8,draw=gray!60] (0.2,-0.1) rectangle (8.2,4.0);
+
+  % cell state, along the top
+  \node[op] (fx) at (1.5,3.4) {$\times$};
+  \node[op] (pl) at (4.3,3.4) {$+$};
+  \draw[arr] (-0.3,3.4) node[left] {$\mathbf{c}_{t-1}$} -- (fx);
+  \draw[arr] (fx) -- (pl);
+  \draw[arr] (pl) -- (8.75,3.4) node[right] {$\mathbf{c}_t$};
+
+  % hidden state and input, merged into one bus along the bottom
+  \draw[line] (-0.3,0.5) node[left] {$\mathbf{h}_{t-1}$} -- (5.8,0.5);
+  \draw[line] (0.8,-0.5) node[below] {$\mathbf{e}_t$} -- (0.8,0.5);
+  \fill (0.8,0.5) circle (0.05);
+
+  % the four layers
+  \node[gate] (f) at (1.5,1.3) {$\sigma$};
+  \node[gate] (i) at (3.0,1.3) {$\sigma$};
+  \node[gate] (g) at (4.3,1.3) {$\tanh$};
+  \node[gate] (o) at (5.8,1.3) {$\sigma$};
+  \foreach \n/\x in {f/1.5,i/3.0,g/4.3,o/5.8} {
+    \draw[arr] (\x,0.5) -- (\n);
+    \fill (\x,0.5) circle (0.05);}
+
+  % forget
+  \draw[arr] (f) -- (fx) node[pos=0.45,left] {$\mathbf{f}_t$};
+
+  % input
+  \node[op] (ix) at (4.3,2.4) {$\times$};
+  \draw[arr] (i) |- (ix) node[pos=0.25,left] {$\mathbf{i}_t$};
+  \draw[arr] (g) -- (ix) node[midway,right] {$\tilde{\mathbf{c}}_t$};
+  \draw[arr] (ix) -- (pl);
+
+  % output
+  \node[tnh] (tc) at (6.9,2.6) {$\tanh$};
+  \node[op] (ox) at (6.9,1.3) {$\times$};
+  \draw[arr] (6.9,3.4) -- (tc);
+  \fill (6.9,3.4) circle (0.05);
+  \draw[arr] (tc) -- (ox);
+  \draw[arr] (o) -- (ox) node[midway,above] {$\mathbf{o}_t$};
+  \draw[line] (ox) -| (7.6,0.5);
+  \draw[arr] (7.6,0.5) -- (8.75,0.5) node[right] {$\mathbf{h}_t$};
+  \draw[arr] (7.6,1.3) -- (7.6,4.6) node[above] {$\mathbf{h}_t$};
+  \fill (7.6,1.3) circle (0.05);
+\end{tikzpicture}
+\end{center}
+\caption{A schematic of one step of a long short-term memory
+  network. As well as the hidden state $\mathbf{h}_t$ there is a
+  second memory, the cell state $\mathbf{c}_t$, which runs along the
+  top. The yellow boxes are small all-to-all layers, each taking the
+  previous hidden state $\mathbf{h}_{t-1}$ and the embedding of the
+  current token $\mathbf{e}_t$ as input; the three with a sigmoid
+  give numbers between zero and one and act as gates: the forget gate
+  $\mathbf{f}_t$ decides how much of the old cell state to keep, the
+  input gate $\mathbf{i}_t$ decides how much of the proposed new
+  content $\tilde{\mathbf{c}}_t$ to add and the output gate
+  $\mathbf{o}_t$ decides how much of the cell state to reveal as the
+  new hidden state. The point is that the only things that happen to
+  the cell state on its way through are a multiplication and an
+  addition, so gradients can flow back along it for many steps
+  without being squashed.\label{fig:lstm}}
+\end{figure}
+
+The LSTM had its biggest successes in translation, indeed Google Translate saw a significant and very noticeable step-change in its performance when it changed to LSTMs in 2016. It is interesting to outline
+the translation story since the transformer started as an engineering
+improvement to a translation workflow. In translation you have two
+LSTMs working one after the other, one for each language, the final
+long-term memory state of the first, once it has read the whole
+sentence, is used as the input for the second. At first
+glance this might seem a mistake, why not pass short term memory
+states over, but, of course, the structure of language is the problem
+here, from language to language words and phrases occur in different
+orders, as an example, in Irish the verb is at the start of a
+sentence, in English in the middle and in Hindi it is at the end; in
+German, well it's all over the place. This led to \textsl{attention};
+the idea is to add a special network which would select from various
+hidden states for the words in the source language when working on
+finding the right word in the target language. This helped but what
+helped even more was the realisation that, in the words of the original, extremely famous, paper: `attention is all you need', with attention
+you don't need the recurrent network! This understanding gives us the
+transformer.
+
+\FloatBarrier
+\subsection*{Transformers}
+
+We will go through this a few times in different levels of detail but
+this is in a rough way how a transformer works. Every word in the text
+is mapped to an embedded representation and this is used to form a
+few additional vectors that can be used by the attention mechanism. Next, for each word there is another network whose input is
+formed as a weighted average of the embedded representations coming
+from the word itself and the previous words in the text. The weighting
+is calculated using the additional, attention related, vectors
+mentioned above. Unless it is the last layer this network is used to
+calculate a new embedded representation and new additional,
+attention-related, vectors and the whole thing is repeated again and
+again, transformers tend to be very deep, before the last layer is
+used to predict the next word. A schematic is given in Fig.~\ref{fig:transformer}.
+
+\begin{figure}[htbp]
+\begin{center}
+\begin{tikzpicture}[
+    vec/.style={draw,thick,fill=red!20,minimum width=0.6cm,minimum height=0.35cm,inner sep=0pt},
+    mlp/.style={draw,thick,fill=yellow!35,minimum width=0.9cm,minimum height=0.5cm,inner sep=1pt},
+    arr/.style={-{Stealth[length=2mm]},thick},
+    word/.style={text height=1.6ex,text depth=0.25ex},
+    lab/.style={anchor=east,font=\small}]
+
+  % the attention band
+  \fill[blue!8,rounded corners] (0.9,2.5) rectangle (8.1,3.7);
+
+  \foreach \w/\o [count=\t] in {time/with,with/my,my/mother,mother/and,and/father} {
+    \pgfmathsetmacro\x{1.5*\t}
+    \node[word] (w\t) at (\x,5.0) {\w};
+    \node[vec] (a\t) at (\x,3.95) {};
+    \node[vec] (b\t) at (\x,2.25) {};
+    \node[mlp] (m\t) at (\x,1.3) {MLP};
+    \node[vec] (c\t) at (\x,0.35) {};
+    \draw[arr] (w\t) -- (a\t);
+    \draw[arr] (b\t) -- (m\t);
+    \draw[arr] (m\t) -- (c\t);
+    % prediction, after the last block
+    \ifnum\t=5
+      \node[word,draw,rounded corners,fill=blue!10,inner sep=3pt,line width=0.8pt] (p\t) at (\x,-1.2) {\o};
+    \else
+      \node[word,text=blue!75] (p\t) at (\x,-1.2) {\o};
+    \fi
+    \draw[arr,gray] (c\t) -- (p\t);
+  }
+  % attention: each position reads from itself and every earlier position
+  \foreach \i in {1,...,4}
+    \foreach \j in {1,...,\i}
+      \draw[gray!60] (a\j.south) -- (b\i.north);
+  % the weights into "and", thicker for a bigger weight
+  \foreach \j/\a in {1/0.05,2/0.05,3/0.15,4/0.70,5/0.05}
+    \draw[red!75,line width=\a*6pt+0.4pt] (a\j.south) -- (b5.north);
+
+  % labels down the left
+  \node[lab] at (0.8,5.0) {text};
+  \node[lab] at (0.8,3.95) {embedding};
+  \node[lab] at (0.8,3.1) {attention};
+  \node[lab] at (0.8,2.25) {weighted average};
+  \node[lab] at (0.8,1.3) {network};
+  \node[lab] at (0.8,0.35) {new embedding};
+  \node[lab] at (0.8,-1.2) {next word};
+
+  % the repeated block
+  \draw[decorate,decoration={brace,amplitude=6pt},thick] (8.3,4.15) -- (8.3,0.15)
+    node[midway,right=8pt,align=left,font=\small] {repeat\\many\\times};
+\end{tikzpicture}
+\end{center}
+\caption{A rough picture of a transformer. Each word in the text,
+  along the top, is mapped to an embedded representation, a vector,
+  drawn as a red box. In the attention step, the blue band, a new
+  vector is formed for each word as a weighted average of the vectors
+  for that word and the words before it, never the words after; the
+  weights into the last word, ``and'', are drawn in red with the
+  thickness of the line showing the size of the weight, here ``mother''
+  matters most, and the weights are themselves calculated from the
+  additional, attention-related, vectors that are not shown. This is
+  the only place where information moves between words. Next a small
+  all-to-all network, labelled MLP for multi-layer perceptron and the
+  same network for every word, maps each weighted average to a new
+  embedded representation. This whole block, attention followed by
+  network, is repeated many times, each block with its own weights,
+  and the output of the last block is used to predict the next word
+  at every position. For simplicity we are again treating the tokens
+  as if they were words.\label{fig:transformer}}
+\end{figure}
+
+Now we go through the whole thing again, more slowly. The first step
+is the one we have already seen, each token is mapped to its
+embedding, a vector with a few hundred or a few thousand entries, and
+the same token always gets the same embedding no matter where in the
+text it appears. This is not quite enough on its own: as we are about
+to see, the attention mechanism works by taking weighted averages and
+an average has no idea what order things came in, so as far as
+attention itself is concerned ``dog bites man'' and ``man bites dog'' would be
+the same text. The fix is a \emph{positional encoding}, or positional
+embedding, a second vector which depends only on where the token is,
+first, second, third and so on, and which is added to the token's
+embedding; in the original transformer these were fixed patterns of
+sines and cosines of different frequencies, they can also just be
+learned along with everything else, and more recent models use
+schemes that encode how far apart two tokens are rather than their
+absolute positions, but the idea is the same. We will write
+$\mathbf{x}_i$ for the vector at position $i$ in the text, so at the
+start $\mathbf{x}_i$ is the embedding of the $i$th token plus the
+positional encoding for position $i$.
+
+The heart of the transformer is attention. The idea is that the
+vector at each position is updated using a weighted average of
+vectors that come from that position and the positions before it; in
+the example in Fig.~\ref{fig:transformer}, to work out what comes
+after ``and'' the network might use
+\[
+\mathbf{z}_{\text{and}} = 0.05\,\mathbf{v}_{\text{time}}+0.05\,\mathbf{v}_{\text{with}}+0.15\,\mathbf{v}_{\text{my}}+0.70\,\mathbf{v}_{\text{mother}}+0.05\,\mathbf{v}_{\text{and}}
+\]
+where the weights add up to one and say how relevant each word is
+just here; ``mother'' matters most. The cleverness is in how the
+weights are chosen, they are not fixed and they are not parameters,
+they are calculated afresh for each piece of text. From the vector
+$\mathbf{x}_j$ at each position three new vectors are made, each by a
+learned linear map:
 \begin{align}
-\mathbf{e}_t &= \mathbf{E}\,\mathbf{x}_t \\
-\mathbf{h}_t &= \tanh\left(\mathbf{W}\mathbf{h}_{t-1}+\mathbf{U}\mathbf{e}_t+\mathbf{b}\right) \\
-\mathbf{p}_t &= \mathrm{softmax}\left(\mathbf{V}\mathbf{h}_t+\mathbf{c}\right)
+\mathbf{q}_j&=\mathbf{W}_Q\mathbf{x}_j, &
+\mathbf{k}_j&=\mathbf{W}_K\mathbf{x}_j, &
+\mathbf{v}_j&=\mathbf{W}_V\mathbf{x}_j.
 \end{align}
-with $\mathbf{h}_0=\mathbf{0}$. The first equation is the embedding,
-since $\mathbf{x}_t$ is one-hot $\mathbf{e}_t$ is just one column of
-the embedding matrix $\mathbf{E}$; the second updates the hidden
-state $\mathbf{h}_t$, which depends on the current token through
-$\mathbf{U}$ and on everything that came before through
-$\mathbf{W}\mathbf{h}_{t-1}$; the third turns the hidden state into a
-vector of probabilities, one for each token in the vocabulary, so
-that the $i$th entry of $\mathbf{p}_t$ is the probability that the
-token at position $t+1$ is the token with id $i$. The crucial point
-is that the parameters, $\mathbf{E}$, $\mathbf{W}$, $\mathbf{U}$,
-$\mathbf{V}$, $\mathbf{b}$ and $\mathbf{c}$, are the same at every
-position. The network is trained on the cross-entropy loss summed
-along the text,
+These are called the \emph{query}, the \emph{key} and the
+\emph{value} and the names come from an analogy with looking
+something up in a database or a dictionary: the query $\mathbf{q}_j$
+is what this token is looking for, the key $\mathbf{k}_j$ is what
+this token advertises itself as, what it has to offer, and the value
+$\mathbf{v}_j$ is the content that actually gets passed on if the
+token is chosen. Position $i$ then scores every position $j$ up to
+and including itself by how well its own query matches that
+position's key, the score is the dot product
+$\mathbf{q}_i\cdot\mathbf{k}_j$, the scores are turned into weights
+using a softmax and the weights are used to average the values:
+\begin{align}
+a_{ij}&=\frac{\exp\left(\mathbf{q}_i\cdot \mathbf{k}_j/\sqrt{d}\right)}{\sum_{l\le i}\exp\left(\mathbf{q}_i\cdot \mathbf{k}_l/\sqrt{d}\right)}, &
+\mathbf{z}_i&=\sum_{j\le i}a_{ij}\,\mathbf{v}_j .
+\end{align}
+This weighted average $\mathbf{z}_i$ is the output of the attention
+layer at position $i$. Since
+$\mathbf{q}_i\cdot\mathbf{k}_j=|\mathbf{q}_i|\,|\mathbf{k}_j|\cos\theta$,
+where $\theta$ is the angle between the two vectors, the score is
+large when the key points the same way as the query, so a small angle
+means a big score and, after the softmax, a big weight; unlike a real
+dictionary, where a key either matches or it doesn't, every position
+contributes a little and the best matches contribute most. The
+$\sqrt{d}$, where $d$ is the number of entries in the query and key
+vectors, is just there to keep the scores a sensible size, without it
+the dot products get bigger as $d$ does and the softmax ends up
+putting all the weight on one position.
+
+Just to fill in some terminology. This is called \emph{self-attention}
+because the queries, the keys and the values all come from the same
+piece of text, the text is attending to itself; the name is there to
+distinguish it from the attention that was first used in translation,
+where the words of the translation being produced attended to the
+words of the sentence being translated. One set of the three matrices
+$\mathbf{W}_Q$, $\mathbf{W}_K$ and $\mathbf{W}_V$, along with the
+weighted average they produce, is called an \emph{attention head}. In
+practice a transformer has several heads working side by side in each
+layer, each with its own three matrices and each calculating its own
+weights, so that one head might attend to the word a pronoun refers to
+while another attends to the previous word; their outputs are
+combined, and this is called multi-head attention. It is a lot like
+having more than one channel in a convolution layer, where each kernel
+looks for a different feature.
+
+After the attention there is a small all-to-all network, usually with
+one hidden layer and usually called the MLP, as in multi-layer
+perceptron, which takes the vector at position $i$ and maps it to a
+new vector for position $i$; it works on each position
+separately. Attention is the only place where information moves
+between positions, the MLP is where the network works out what to do
+with what it has gathered. It is important to be clear that the same
+network is being run at every position: the matrices $\mathbf{W}_Q$,
+$\mathbf{W}_K$ and $\mathbf{W}_V$ and the weights of the MLP do not
+depend on $i$, there is not one set of weights for the first position
+and another for the second, there is a single small\footnote{Small as in not very deep, the depth comes from repeating the whole block, not from having lots of layers in each block.} network and a copy
+of it is applied at each position, the only thing that differs from
+position to position is the vector that goes in and the set of earlier
+positions it can attend to. This is the same idea as the kernel in a
+convolution layer or the repeated weights of an RNN, whatever is
+learned about a word in one place is available everywhere. Attention
+followed by the MLP makes one block, or layer, of the transformer, and
+the blocks are stacked, each one taking the vectors produced by the
+one before; the weights are shared across positions but not across
+blocks, each block has its own. After the last block the vector at
+each position goes through one more all-to-all layer, with one output
+for each token in the vocabulary, these outputs are called the
+\emph{logits}, and a softmax, giving the
+probability of each possible next token.
+
+A large part of the reason transformers took over is practical. In an
+RNN the calculation at one position has to wait for the one before,
+in a transformer nothing in a block depends on anything else in the
+same block at another position, only on the vectors coming in from
+the block below, and so every position can be calculated at once. If
+the queries, keys and values are stacked as the rows of matrices
+$\mathbf{Q}$, $\mathbf{K}$ and $\mathbf{V}$ then the whole of
+attention is
 \begin{equation}
-L=-\sum_{t=1}^{T-1}\ln p_{t,\,i_{t+1}}
+\mathrm{Attention}(\mathbf{Q},\mathbf{K},\mathbf{V})=\mathrm{softmax}\left(\frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d}}\right)\mathbf{V}
 \end{equation}
-where $i_{t+1}$ is the id of the token that actually came next.
+with the softmax applied to each row, and big matrix multiplications
+are exactly what GPUs are good at. This matters most in training:
+since there is a prediction at every position, a text with a thousand
+tokens gives a thousand training examples, predict the second token
+from the first, the third from the first two and so on, and all
+thousand are done in a single pass. There is one thing that has to be
+got right for this to work, position $i$ must not be allowed to look
+at the tokens after it, since the next token is precisely what it is
+supposed to be predicting; that is why the sums above only go up to
+$j=i$, and in practice it is done with a \emph{causal mask}, the
+scores for all the positions $j>i$ are set to minus infinity before
+the softmax so that their weights come out as zero. A useful
+consequence comes when the model is generating text one token at a
+time: because nothing at a position depends on the positions after
+it, the keys and values that have already been calculated don't
+change when a new token is added and so they can be stored rather
+than calculated again, this is called the KV cache.
 
+The other practical matter is depth. Transformers are very deep, tens
+of blocks or more, and, as we saw with RNNs, getting a gradient back
+through a long chain of calculations is a problem. The solution here
+is that the attention and the MLP do not replace the vector at a
+position, their output is added to it,
+\begin{align}
+\mathbf{x}_i&\leftarrow \mathbf{x}_i+\mathbf{z}_i, &
+\mathbf{x}_i&\leftarrow \mathbf{x}_i+\mathrm{MLP}(\mathbf{x}_i),
+\end{align}
+so at each position there is a vector that runs all the way from the
+embedding at the bottom to the prediction at the top, with each block
+reading from it and adding something to it. This running vector is
+called the \emph{residual stream}. Because the only thing that
+happens to it along the way is addition, gradients can travel back
+down it without being squashed, which is the same trick that the cell
+state played in the LSTM, and it is a large part of why such deep
+networks can be trained at all.
 
+\FloatBarrier
+\subsection*{Glossary}
 
+This is a list of the terms used in these notes, first for
+convolutional networks and then for text and transformers; where a
+term has more than one common name the alternatives are given.
 
+\subsubsection*{Convolutional neural networks}
 
+\begin{description}
+\item[AlexNet] The deep convolutional network, trained on GPUs, that
+  won the ImageNet challenge in 2012 and started the deep-learning
+  revolution.
+\item[All-to-all layer] A layer in which every node is connected to
+  every node in the layer before; also called a dense layer or a
+  fully connected layer. In a CNN the last layer or two are usually
+  all-to-all.
+\item[Average pooling] Pooling in which each block is replaced by its
+  average rather than its largest value.
+\item[Bias] The constant added to the weighted sum in a layer; in a
+  convolution layer there is one bias for each output channel.
+\item[Channel] One of the grids of numbers that make up a layer in a
+  CNN, the three colours for an image and, after a convolution, one
+  grid for each kernel; also called a feature map. A convolution
+  layer has a number of input channels and a number of output
+  channels.
+\item[CIFAR-10] A dataset of 60,000 small colour images, $32\times
+  32$ pixels, in ten classes.
+\item[Complex cell] A cell in visual cortex that responds to an edge
+  of a given orientation anywhere within a patch of the visual field;
+  the biological cousin of pooling.
+\item[Convolution] The operation of applying the same small set of
+  weights, the kernel, at every position of the input.
+\item[Convolution layer] A layer which calculates a convolution for
+  each of its output channels, adds a bias and applies a
+  nonlinearity.
+\item[Feature] Something a kernel has learned to respond to, an edge
+  or a blob of colour in the first layer, something more complicated
+  further up.
+\item[Feature map] Another name for a channel.
+\item[Filter] Another name for a kernel.
+\item[Hierarchy of features] The idea that an image is recognised by
+  building small, local, simple features into larger, more global and
+  more abstract ones.
+\item[ImageNet] A very large dataset of labelled photographs, and the
+  image classification challenge based on it.
+\item[Kernel] The small set of weights that is applied at every
+  position in a convolution; also called a filter. A $k\times k$
+  kernel has $k\times k$ weights for each input channel.
+\item[Kernel size] The width and height of the kernel, $3\times 3$ or
+  $5\times 5$ for example.
+\item[LeNet] LeCun's convolutional network for reading handwritten
+  digits, from 1998; the sizes in Fig.~\ref{fig:lenet} are taken from
+  it.
+\item[Max pooling] Pooling in which each block is replaced by its
+  largest value; $2\times 2$ max pooling halves the width and the
+  height of each channel.
+\item[MNIST] A dataset of 70,000 handwritten digits, each a $28\times
+  28$ greyscale image.
+\item[Padding] A border of zeros added around the input to a
+  convolution so that the kernel can be centred on positions near the
+  edge; with no padding the output is smaller than the input.
+\item[Patch] The small region of the input that the kernel is looking
+  at when it calculates one output.
+\item[Pooling] Replacing each small block of a channel by a single
+  number, which shrinks the channel and makes the network less
+  sensitive to exactly where a feature is; a pooling layer has no
+  trainable parameters.
+\item[Receptive field] The part of the original image that can affect
+  a given node; it grows as we go up through the layers.
+\item[ReLU] The nonlinearity which is zero for negative inputs and
+  equal to its input for positive ones.
+\item[Simple cell] A cell in visual cortex that responds to an edge
+  of a given orientation at a particular place in the visual field;
+  the biological cousin of a kernel.
+\item[Stride] The step between successive positions of the kernel, or
+  of the pooling block; with stride one the kernel is applied at
+  every position, with stride two at every second position.
+\item[Trainable parameters] The numbers that are changed by learning;
+  in a convolution layer these are the weights in the kernels and the
+  biases.
+\item[Translational invariance] The property that a feature is
+  recognised wherever in the image it appears.
+\item[Weight sharing] Using the same weights in more than one place:
+  the kernel at every position of an image, or the same network at
+  every position in a text.
+\end{description}
 
+\subsubsection*{Text and transformers}
 
-
+\begin{description}
+\item[Attention] A way of combining information from different
+  positions in a text by taking a weighted average, with weights that
+  are calculated from the text itself.
+\item[Attention head] One set of query, key and value matrices along
+  with the weighted average they produce; a layer with one is called
+  single-head, most transformers have several in each layer.
+\item[Attention weights] The weights used in the weighted average,
+  they are positive and add up to one; calculated by applying a
+  softmax to the scores.
+\item[Block] One round of attention followed by an MLP; a transformer
+  is a stack of blocks, each with its own weights. Also called a
+  layer.
+\item[Bottleneck] In an RNN, the fact that everything read so far has
+  to be squeezed into a single vector of fixed size.
+\item[Byte-pair encoding] The usual way of building a vocabulary of
+  tokens, by repeatedly merging the most common adjacent pair.
+\item[Causal mask] The mask that stops each position attending to the
+  positions after it, by setting their scores to minus infinity
+  before the softmax.
+\item[Cell state] The second memory in an LSTM.
+\item[Cross-entropy loss] The usual loss for prediction, minus the
+  log of the probability given to the correct answer.
+\item[Embedding] The vector that represents a token inside the
+  network; it is learned.
+\item[Exploding gradient] The problem that a gradient passed back
+  through many steps can grow exponentially and make training
+  unstable.
+\item[Gate] In an LSTM, a set of numbers between zero and one that
+  controls how much of something is let through.
+\item[Gradient clipping] Rescaling the gradient whenever it gets
+  bigger than some threshold; the usual patch for exploding
+  gradients.
+\item[Hidden state] The vector an RNN carries forward from one
+  position in the text to the next.
+\item[Key] The vector a position uses to advertise what it has to
+  offer; it is compared with the queries.
+\item[KV cache] When text is being generated, the stored keys and
+  values of the tokens so far, kept so they do not have to be
+  calculated again.
+\item[Logits] The outputs of the final layer before the softmax, one
+  for each token in the vocabulary.
+\item[LSTM] Long short-term memory, an RNN with a second memory and a
+  set of gates, designed to deal with the vanishing gradient.
+\item[MLP] Multi-layer perceptron, a small all-to-all network; in a
+  transformer block it is applied separately at each position.
+\item[Multi-head attention] Attention with several heads working side
+  by side, each with its own matrices.
+\item[$n$-gram] A sequence of $n$ words; an $n$-gram model predicts a
+  word from the $n-1$ before it by counting.
+\item[Next-token prediction] The task of predicting the next token
+  given the text so far; it needs no labels, only text.
+\item[One-hot vector] A vector with one entry for each token in the
+  vocabulary, zero everywhere except for a one at the entry for the
+  token it represents.
+\item[Positional encoding] A vector that depends only on where a
+  token is in the text and is added to its embedding, since attention
+  on its own takes no account of order; also called a positional
+  embedding.
+\item[Query] The vector a position uses to say what it is looking
+  for; it is compared with the keys.
+\item[Recurrent neural network] A network that reads a text one token
+  at a time, carrying a hidden state forward; an RNN.
+\item[Residual stream] The vector at each position that runs up
+  through all the blocks of a transformer, with each block adding to
+  it rather than replacing it.
+\item[Scaled dot-product attention] Attention in which the score is
+  the dot product of a query and a key divided by $\sqrt{d}$, where
+  $d$ is the number of entries in each.
+\item[Score] The number saying how well a query matches a key, before
+  the softmax turns the scores into weights.
+\item[Self-attention] Attention in which the queries, keys and values
+  all come from the same text.
+\item[Softmax] The function that turns a list of numbers into
+  positive numbers that add up to one.
+\item[Token] One of the pieces a text is broken into before it goes
+  into the network: a word, a fragment of a word, a punctuation mark.
+\item[Tokenizer] The procedure, fixed before training, that breaks a
+  text into tokens.
+\item[Transformer] A network made of a stack of blocks, each with
+  attention and an MLP, in which the same weights are used at every
+  position.
+\item[Value] The vector a position passes on when it is attended to;
+  the output of attention is a weighted average of values.
+\item[Vanishing gradient] The problem that a gradient passed back
+  through many steps can shrink exponentially, so that nothing is
+  learned about long-range structure.
+\item[Vocabulary] The fixed list of all the tokens.
+\item[Zipf distribution] The very uneven distribution of word
+  frequencies, with a few words extremely common and most words rare.
+\end{description}
 
 \end{document}
-
