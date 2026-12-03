@@ -142,6 +142,73 @@ so what we have shown here is that for a linear function $g_i=\sum_k X_{ik}w_k$ 
   J_{ij}=X_{ij}
 \end{equation}
 
+Now the chain rule allows us to work out derivatives when a function is expressed in a nested functions of functions format: if $f(u)$ and $u(x)$ then
+\begin{equation}
+  \frac{df}{dx}=\frac{df}{du}\frac{du}{dx}
+\end{equation}
+Lets consider an example, we have looked at the sigmoid function:
+\begin{equation}
+  \sigma(x)=\frac{1}{1+e^{-x}}
+\end{equation}
+so, using write $u=1+e^{-x}$ so that $\sigma=1/u$. Then the two pieces are easy,
+\begin{align}
+\frac{d\sigma}{du}&=-\frac{1}{u^2}, &
+\frac{du}{dx}&=-e^{-x},
+\end{align}
+so, putting them together and substituting back for $u$, the two
+minus signs cancel and
+\begin{equation}
+\frac{d\sigma}{dx}=\frac{e^{-x}}{\left(1+e^{-x}\right)^2}.
+\end{equation}
+This can be tidied up by splitting it into two factors,
+\begin{equation}
+\frac{d\sigma}{dx}=\frac{1}{1+e^{-x}}\cdot\frac{e^{-x}}{1+e^{-x}},
+\end{equation}
+the first is just $\sigma(x)$ and the second is $1-\sigma(x)$, since
+\begin{equation}
+1-\sigma(x)=\frac{1+e^{-x}}{1+e^{-x}}-\frac{1}{1+e^{-x}}=\frac{e^{-x}}{1+e^{-x}},
+\end{equation}
+which gives
+\begin{equation}
+\sigma'(x)=\sigma(x)\left(1-\sigma(x)\right)
+\end{equation}
+where we have used the common notation with a dash as a short hand for the derivative.
+
+Now consider $\sigma(wx+b)$, where $w$ is a weight and $b$ is a
+bias. Again we use the chain rule; write $a=wx+b$ so that we are
+differentiating $\sigma(a)$, and we already know
+\begin{equation}
+\frac{d\sigma}{da}=\sigma(a)\left(1-\sigma(a)\right).
+\end{equation}
+For the derivative with respect to $w$
+\begin{equation}
+\frac{\partial \sigma}{\partial w}=\frac{d\sigma}{da}\,\frac{\partial a}{\partial w}
+\end{equation}
+and, since $a=wx+b$,
+\begin{equation}
+\frac{\partial a}{\partial w}=x
+\end{equation}
+so
+\begin{equation}
+\frac{\partial}{\partial w}\sigma(wx+b)=\sigma(wx+b)\left(1-\sigma(wx+b)\right)x.
+\end{equation}
+For the derivative with respect to $b$ it is the same thing, but now
+\begin{equation}
+\frac{\partial a}{\partial b}=1
+\end{equation}
+and so
+\begin{equation}
+\frac{\partial}{\partial b}\sigma(wx+b)=\sigma(wx+b)\left(1-\sigma(wx+b)\right).
+\end{equation}
+The two derivatives share the factor $\sigma(a)(1-\sigma(a))$, which
+depends on the weight and bias only through $a$; the only difference
+is that the derivative with respect to the weight is multiplied by
+the input $x$ and the derivative with respect to the bias is
+multiplied by one, as if the bias were a weight on an input that is
+always equal to one.
+
+
+
 
 
 
