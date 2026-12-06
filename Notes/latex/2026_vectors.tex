@@ -1,0 +1,496 @@
+\documentclass[12pt]{article}
+\usepackage{amsfonts, epsfig}
+\usepackage[authoryear]{natbib}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{dsfont}
+\usepackage{bm}
+\pagestyle{fancy}
+\lfoot{\texttt{semtm0051.github.io} }
+\lhead{Mathematical background note - linear algebra - Conor}
+\rhead{\thepage}
+\cfoot{}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usetikzlibrary{arrows.meta}
+
+\usepackage{placeins}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+
+\begin{document}
+
+\section*{Vector spaces, linear equations and eigenvalues}
+
+A student asked for more notes on
+\begin{quote}
+Vector space of matrices, solving linear equations with matrix, eigen
+values.
+\end{quote}
+I amn't completely sure what they meant by the vector space of
+matrices, I will explain below that matrices do form a vector space,
+but we often think of matrices as performing operations on vector
+spaces. Lets try to answer to the question!
+
+
+These three things look like separate topics but they are really one
+story told three times, and the aim of this note is to go through each
+of them with actual numbers and then to point out, at the end, that
+the matrix that causes trouble when you try to solve equations is the
+same matrix that you go looking for when you want an eigenvector. This
+is really a great story, it shows how mathematics can turn specific
+problems into general solutions with what might look like a simple
+trick of notation. This is the mathematics that was used to tame
+linear problems and while, obviously, the world is not linear, the
+linear part of any problem is often the most important.
+
+
+One warning about conventions: the early lectures wrote inputs as row
+vectors, here every vector is a column, as it is in the PCA notes;
+this is not a big deal, it changes which side of the matrix the vector
+sits on and nothing else; you should try to be comfortable with
+both. For column vectors
+\begin{equation}
+  \mathbf{v}=X\mathbf{u}
+\end{equation}
+means $v_i=\sum_j X_{ij}u_j$ whereas for row vectors
+\begin{equation}
+  \mathbf{v}=\mathbf{u}X
+\end{equation}
+means $v_j=\sum_i X_{ij}u_i$, we sum out a different index each time.
+
+\subsection*{Vector spaces}
+
+A \textsl{vector space} is a collection of things that you can add
+together and multiply by numbers, with the result still being in the
+collection. That is more or less the whole definition; the formal
+version has a list of rules, but the rules only say that adding and
+scaling behave in the way you would expect, so that
+$\mathbf{u}+\mathbf{v}=\mathbf{v}+\mathbf{u}$ for example, and that
+there is a zero. The example we always have in mind is
+$\mathbb{R}^2$, the vectors with two entries:
+\begin{equation}
+  \begin{pmatrix}1\\2\end{pmatrix}+\begin{pmatrix}3\\-1\end{pmatrix}=\begin{pmatrix}4\\1\end{pmatrix},\qquad
+  3\begin{pmatrix}1\\2\end{pmatrix}=\begin{pmatrix}3\\6\end{pmatrix}
+\end{equation}
+and both answers are again vectors with two entries. Doing both at
+once gives a \textsl{linear combination}, something of the form
+$\alpha\mathbf{u}+\beta\mathbf{v}$ with $\alpha$ and $\beta$ numbers,
+and a vector space is a place where you can take linear combinations
+without leaving. Again, this is a vector space, it is a space where
+adding and multiplying by a scalar make sense, behave nicely and keep
+you in the space.
+
+Now, the matrices with two rows and two columns can also be added and
+multiplied by numbers, in both cases entry by entry:
+\begin{equation}
+  \begin{pmatrix}1&2\\3&4\end{pmatrix}+\begin{pmatrix}0&1\\1&0\end{pmatrix}=\begin{pmatrix}1&3\\4&4\end{pmatrix},\qquad
+  2\begin{pmatrix}1&2\\3&4\end{pmatrix}=\begin{pmatrix}2&4\\6&8\end{pmatrix}
+\end{equation}
+and the answer is again a two-by-two matrix. So the two-by-two
+matrices are a vector space, the one written $\mathbb{R}^{2\times 2}$
+in the first lecture, and in the same way the matrices with $m$ rows
+and $n$ columns form a vector space $\mathbb{R}^{m\times n}$. This is
+all that is meant by the vector space of matrices: as far as adding
+and scaling are concerned a matrix is just a vector whose entries
+happen to be arranged in a rectangle instead of a column. A two-by-two
+matrix has four entries and behaves, for these purposes, exactly like
+a vector in $\mathbb{R}^4$. Matrices can also be multiplied by each
+other, which vectors can't, but that is something extra and has
+nothing to do with their being a vector space. In short, the space of
+$m\times n$ matrices is, among other things, a vector space.
+
+There are a number of terms and ideas that are easy to get confused
+and there are three principal reasons for the confusion. The first is
+because they have overlapping meanings, the second is because computer
+scientists have been a bit odd in the use of these
+terms \footnote{Computer science is an odd subject when it comes to
+notation, starting with using ``='' to mean `place the thing on the
+right in the memory location labelled by the thing on the left' and
+then introducing ``=='' to mean equals, why not just use `<-' for the
+first? It's not worth worrying too much about inconsistencies in terms
+and notation, but you need to get good at being careful when you need
+to be and careless when you don't.} and finally because mathematics is
+a social activity as well as a scientific one, people are trying to
+communicate and often find it efficient to be slightly sloppy. Either
+way, an array is a set of numbers with indices, $A_{ij}$ stores a
+value for different $i$s and $j$s, a matrix is an array with two
+indices where we have added a rule for multipling, we write, for
+example $AB$ to mean $\sum_k A_{ik}B_{kj}$. A \textsl{tensor} is an
+array with some properties added to give it geometrical meaning; the
+confusion with tensors is that the same word was introduced in some
+deep learning packages as a another word for array and
+\textsl{dimension} is used for the number of indices, so a matrix in
+this language is a two-dimensional tensor. If you are coming from
+physics this is confusing, for tensors in physics the dimension is the
+range of the indices, not the number of indices.
+
+Anyway, back to the vector space of matrices. To make this concrete,
+any vector in $\mathbb{R}^2$ can be built out of two simple ones
+\begin{equation}
+  \begin{pmatrix}4\\1\end{pmatrix}=4\begin{pmatrix}1\\0\end{pmatrix}+1\begin{pmatrix}0\\1\end{pmatrix}
+\end{equation}
+and any two-by-two matrix can be built out of four simple ones
+\begin{equation}
+  \begin{pmatrix}1&2\\3&4\end{pmatrix}=
+  1\begin{pmatrix}1&0\\0&0\end{pmatrix}+
+  2\begin{pmatrix}0&1\\0&0\end{pmatrix}+
+  3\begin{pmatrix}0&0\\1&0\end{pmatrix}+
+  4\begin{pmatrix}0&0\\0&1\end{pmatrix}.
+\end{equation}
+A set of vectors like this, where everything in the space can be
+written as a linear combination of them in exactly one way, is called
+a \textsl{basis}, and the number of vectors in a basis is the
+\textsl{dimension} of the space: two for $\mathbb{R}^2$, four for
+$\mathbb{R}^{2\times 2}$ and $mn$ for $\mathbb{R}^{m\times n}$.
+
+Why should we care? Because the weights of a network are a matrix, or
+a few matrices, and training moves them around. The gradient descent
+update
+\begin{equation}
+  W\leftarrow W-\eta\frac{\partial L}{\partial W}
+\end{equation}
+takes a matrix, the weights, and subtracts a number, $\eta$, times
+another matrix of the same shape, the gradient. That is a linear
+combination; the update only makes sense because matrices of a given
+shape form a vector space, and it is the reason the gradient always
+has the same shape as the thing it is the gradient with respect
+to. When people talk about the loss as a landscape and gradient
+descent as walking downhill, the space the walk happens in is this
+one: for a layer with $m$ inputs and $n$ outputs it is a space with
+$mn$ dimensions, one for each weight.
+
+There are two more words we need. The \textsl{span} of a set of
+vectors is everything you can make as a linear combination of them, so
+the span of $(1,0)^{\mathsf T}$ and $(0,1)^{\mathsf T}$ is all of
+$\mathbb{R}^2$, but the span of $(1,2)^{\mathsf T}$ and
+$(2,4)^{\mathsf T}$ is only a line, since the second vector is twice
+the first and adding it in gets you nowhere new. A set of vectors is
+\textsl{linearly independent} if none of them is redundant in this
+way, or, to say it in the form that is easiest to check, if the only
+linear combination of them that gives zero is the one where all the
+coefficients are zero. Here
+\begin{equation}
+  2\begin{pmatrix}1\\2\end{pmatrix}-1\begin{pmatrix}2\\4\end{pmatrix}=\begin{pmatrix}0\\0\end{pmatrix}
+\end{equation}
+so $(1,2)^{\mathsf T}$ and $(2,4)^{\mathsf T}$ are not linearly
+independent. This is the condition that came up in linear regression,
+where $X^{\mathsf T}X$ is invertible when the columns of $X$ are
+linearly independent.
+
+Finally, matrices have a second job. As well as being elements of a
+vector space themselves, they act on vectors, and what makes them
+special is that they respect linear combinations:
+\begin{equation}
+  A(\alpha\mathbf{u}+\beta\mathbf{v})=\alpha A\mathbf{u}+\beta A\mathbf{v}.
+\end{equation}
+It is useful to look at what $A\mathbf{u}$ actually is, for
+\begin{equation}
+  A=\begin{pmatrix}2&1\\1&3\end{pmatrix},\qquad \mathbf{u}=\begin{pmatrix}u_1\\u_2\end{pmatrix}
+\end{equation}
+we get
+\begin{equation}
+  A\mathbf{u}=\begin{pmatrix}2u_1+u_2\\u_1+3u_2\end{pmatrix}=u_1\begin{pmatrix}2\\1\end{pmatrix}+u_2\begin{pmatrix}1\\3\end{pmatrix}
+\end{equation}
+so $A\mathbf{u}$ is a linear combination of the columns of $A$, with
+the entries of $\mathbf{u}$ as the coefficients. This way of reading
+a matrix times a vector is worth getting used to, we will use it in a
+moment.
+
+\subsection*{Solving linear equations}
+
+Say we want to find two numbers $u_1$ and $u_2$ with
+\begin{align}
+  2u_1+u_2&=5\nonumber\\
+  u_1+3u_2&=10.
+\end{align}
+The left hand sides are what we just worked out for $A\mathbf{u}$, so
+the two equations are a single matrix equation
+\begin{equation}
+  \begin{pmatrix}2&1\\1&3\end{pmatrix}\begin{pmatrix}u_1\\u_2\end{pmatrix}=\begin{pmatrix}5\\10\end{pmatrix}
+\end{equation}
+or $A\mathbf{u}=\mathbf{c}$. The first row of the matrix holds the
+coefficients from the first equation, the second row the coefficients
+from the second, and the right hand sides go into the vector
+$\mathbf{c}$. This is sort of the magic moment, it looks like we have
+just introduced a funny notation by writing numbers in arrays and
+adding multiplication rules, but in the longrun this rewriting unlocks
+the mathematics that makes it clear when we can solve these linear
+equations and what we need to do to solve them when they can be
+solved.
+
+There are two ways to solve this. The first uses the inverse: if
+there is a matrix $A^{-1}$ with $A^{-1}A=I$ then multiplying both
+sides by it gives $\mathbf{u}=A^{-1}\mathbf{c}$. For a two-by-two
+matrix there is a formula
+\begin{equation}
+  \begin{pmatrix}a&b\\c&d\end{pmatrix}^{-1}=\frac{1}{ad-bc}\begin{pmatrix}d&-b\\-c&a\end{pmatrix}
+\end{equation}
+where $ad-bc$ is the determinant. Here $ad-bc=2\times 3-1\times 1=5$
+and so
+\begin{equation}
+  \mathbf{u}=\frac{1}{5}\begin{pmatrix}3&-1\\-1&2\end{pmatrix}\begin{pmatrix}5\\10\end{pmatrix}
+  =\frac{1}{5}\begin{pmatrix}15-10\\-5+20\end{pmatrix}=\begin{pmatrix}1\\3\end{pmatrix}.
+\end{equation}
+It is always worth checking by putting the answer back in: $2\times
+1+3=5$ and $1+3\times 3=10$, as required.
+
+The second way is \textsl{elimination}, which is what you would do
+without thinking if nobody had told you about matrices: subtract
+multiples of one equation from another until an unknown
+disappears. It is also what a computer does, since for anything
+bigger than two-by-two working out the inverse is more work than
+solving the equations. Here is a three-by-three example:
+\begin{align}
+  u_1+u_2+u_3&=6\nonumber\\
+  2u_1+3u_2+u_3&=11\nonumber\\
+  u_1+2u_2+3u_3&=14.
+\end{align}
+To save writing we keep only the numbers, with the right hand sides
+after a bar, and then take twice the first row away from the second
+and the first row away from the third, which gets rid of $u_1$ in
+both:
+\begin{equation}
+  \left(\begin{array}{ccc|c}1&1&1&6\\2&3&1&11\\1&2&3&14\end{array}\right)
+  \longrightarrow
+  \left(\begin{array}{ccc|c}1&1&1&6\\0&1&-1&-1\\0&1&2&8\end{array}\right).
+\end{equation}
+Taking the new second row away from the third gets rid of $u_2$
+there:
+\begin{equation}
+  \left(\begin{array}{ccc|c}1&1&1&6\\0&1&-1&-1\\0&1&2&8\end{array}\right)
+  \longrightarrow
+  \left(\begin{array}{ccc|c}1&1&1&6\\0&1&-1&-1\\0&0&3&9\end{array}\right).
+\end{equation}
+Now read the equations from the bottom up. The last row says
+$3u_3=9$, so $u_3=3$; the second row says $u_2-u_3=-1$, so $u_2=2$;
+the first says $u_1+u_2+u_3=6$, so $u_1=1$. Again we check:
+$1+2+3=6$, $2+6+3=11$ and $1+4+9=14$. This is the Gaussian elimination
+and back substitution used in the regression notes to solve the
+normal equations; the normal equations $X^{\mathsf
+T}X\bm{\theta}=X^{\mathsf T}\mathbf{y}$ are just $A\mathbf{u}=\mathbf{c}$
+with $A=X^{\mathsf T}X$, $\mathbf{u}=\bm{\theta}$ and
+$\mathbf{c}=X^{\mathsf T}\mathbf{y}$. In Python you would write
+\texttt{numpy.linalg.solve(A, c)}, which does elimination, and not
+work out the inverse first.
+
+\textbf{When it goes wrong.} Now try
+\begin{align}
+  u_1+2u_2&=3\nonumber\\
+  2u_1+4u_2&=6.
+\end{align}
+The second equation is twice the first, so there is really just one
+equation and two unknowns, two variables. Pick any value for $u_2$ and
+$u_1=3-2u_2$ will do, so there are infinitely many solutions,
+$(3,0)$, $(1,1)$, $(-1,2)$ and so on. If we change the right hand
+side of the second equation from six to seven it is worse, the two
+equations now contradict each other and there are no solutions at
+all. In terms of the matrix
+\begin{equation}
+  B=\begin{pmatrix}1&2\\2&4\end{pmatrix}
+\end{equation}
+the determinant is $1\times 4-2\times 2=0$, the formula for the
+inverse would divide by zero and $B$ has no inverse; it is
+\textsl{singular}. If you try elimination, taking twice the first row
+from the second leaves a row of zeros.
+
+We can now say what is going on using the language from the first
+section. The columns of $B$ are $(1,2)^{\mathsf T}$ and
+$(2,4)^{\mathsf T}$, the pair we saw are not linearly independent,
+and since $B\mathbf{u}$ is a linear combination of the columns of $B$
+the only vectors it can ever produce are multiples of
+$(1,2)^{\mathsf T}$. The equation $B\mathbf{u}=\mathbf{c}$ has a
+solution if $\mathbf{c}$ is one of these, as $(3,6)^{\mathsf T}$ is,
+and has none if it isn't, as $(3,7)^{\mathsf T}$ isn't. The linear
+combination that showed the columns weren't independent also tells us
+that
+\begin{equation}
+  \begin{pmatrix}1&2\\2&4\end{pmatrix}\begin{pmatrix}2\\-1\end{pmatrix}=\begin{pmatrix}0\\0\end{pmatrix}
+\end{equation}
+so there is a non-zero vector that $B$ sends to zero, and this is
+where the infinitely many solutions come from: if $\mathbf{u}$ is a
+solution then so is $\mathbf{u}$ plus any multiple of $(2,-1)^{\mathsf
+  T}$, because the extra bit contributes nothing. To summarise with a
+very famous and celebrate list of things-that-mean-the-same, for a
+square matrix $A$ the following all say the same thing:
+\begin{itemize}
+\item $A$ has an inverse,
+\item the determinant of $A$ is not zero,
+\item the columns of $A$ are linearly independent,
+\item the only vector with $A\mathbf{v}=\mathbf{0}$ is $\mathbf{v}=\mathbf{0}$,
+\item $A\mathbf{u}=\mathbf{c}$ has exactly one solution whatever $\mathbf{c}$ is.
+\end{itemize}
+The fourth of these is the one that gets used `backward' for
+eigenvectors.
+
+\subsection*{Eigenvalues}
+
+The PCA notes go through eigenvalues and eigenvectors and how they are
+used; here the idea is to go more slowly through an example with
+numbers, filling in the step of finding the eigenvectors, which was
+skipped there. Take
+\begin{equation}
+  A=\begin{pmatrix}4&1\\2&3\end{pmatrix}
+\end{equation}
+and see what it does to a few vectors:
+\begin{equation}
+  A\begin{pmatrix}1\\0\end{pmatrix}=\begin{pmatrix}4\\2\end{pmatrix},\qquad
+  A\begin{pmatrix}1\\1\end{pmatrix}=\begin{pmatrix}5\\5\end{pmatrix},\qquad
+  A\begin{pmatrix}1\\-2\end{pmatrix}=\begin{pmatrix}2\\-4\end{pmatrix}.
+\end{equation}
+The first of these is what usually happens, the vector comes out
+pointing in a different direction to the one it went in with. The
+other two are special: $(5,5)^{\mathsf T}$ is five times
+$(1,1)^{\mathsf T}$ and $(2,-4)^{\mathsf T}$ is twice
+$(1,-2)^{\mathsf T}$, the vector has been stretched but its direction
+hasn't changed. A vector like this is an \textsl{eigenvector} and the
+amount it is stretched by is its \textsl{eigenvalue}:
+\begin{equation}
+  A\mathbf{e}=\lambda\mathbf{e}
+\end{equation}
+so $A$ has an eigenvector $(1,1)^{\mathsf T}$ with eigenvalue
+$\lambda=5$ and an eigenvector $(1,-2)^{\mathsf T}$ with eigenvalue
+$\lambda=2$; this is shown in Fig.~\ref{fig:eigen}.
+
+\begin{figure}[tb]
+\begin{center}
+\begin{tikzpicture}[scale=0.8,>={Stealth[length=2mm]}]
+  \draw[gray!60,->] (-1.5,0) -- (6,0);
+  \draw[gray!60,->] (0,-4.6) -- (0,5.8);
+  \draw[gray,dashed] (-1,-1) -- (5.6,5.6);
+  \draw[gray,dashed] (0,0) -- (2.3,-4.6);
+  \draw[->,very thick,blue!70] (0,0) -- (5,5) node[right,black] {\small $A\mathbf{e}=5\mathbf{e}$};
+  \draw[->,very thick,blue!70!black] (0,0) -- (1,1); \node[anchor=east] at (-0.15,1) {\small $\mathbf{e}=(1,1)^{\mathsf T}$};
+  \draw[->,very thick,red!70] (0,0) -- (2,-4) node[right,black] {\small $A\mathbf{e}=2\mathbf{e}$};
+  \draw[->,very thick,red!70!black] (0,0) -- (1,-2); \node[anchor=east] at (-0.15,-2) {\small $\mathbf{e}=(1,-2)^{\mathsf T}$};
+  \draw[->,very thick,black!55] (0,0) -- (1,0) node[below right,black] {\small $(1,0)^{\mathsf T}$};
+  \draw[->,very thick,black!55] (0,0) -- (4,2) node[right,black] {\small $A(1,0)^{\mathsf T}=(4,2)^{\mathsf T}$};
+\end{tikzpicture}
+\end{center}
+\caption{The matrix $A$ acting on three vectors. The two eigenvectors
+are stretched along the dashed lines they started on, by a factor of
+five in one case and two in the other; the vector $(1,0)^{\mathsf
+T}$, which is not an eigenvector, is turned as well as
+stretched.\label{fig:eigen}}
+\end{figure}
+
+How would we have found these if nobody had told us? Move everything
+in $A\mathbf{e}=\lambda\mathbf{e}$ to one side:
+\begin{equation}
+  (A-\lambda I)\mathbf{e}=\mathbf{0}
+\end{equation}
+where $I$ is the identity matrix, written $\mathbf{1}$ in the PCA
+notes and sometimes written $\mathds{1}$. Anyway, notation aside, this
+says that the matrix $A-\lambda I$ sends a non-zero vector,
+$\mathbf{e}$, to zero, and from the list at the end of the last
+section that can only happen if $A-\lambda I$ is singular. So, whereas
+when solving equations a singular matrix showed the equations couldn't
+be solved, here it is exactly what we want, and we find the
+eigenvalues by asking which values of $\lambda$ make the determinant
+of $A-\lambda I$ vanish. For our example
+\begin{equation}
+  A-\lambda I=\begin{pmatrix}4-\lambda&1\\2&3-\lambda\end{pmatrix}
+\end{equation}
+and so
+\begin{equation}
+  \det(A-\lambda I)=(4-\lambda)(3-\lambda)-2=\lambda^2-7\lambda+10=(\lambda-5)(\lambda-2)
+\end{equation}
+which is zero when $\lambda=5$ or $\lambda=2$, the two eigenvalues.
+The equation $\det(A-\lambda I)=0$ is the \textsl{characteristic
+equation}; for an $n\times n$ matrix it is a polynomial of degree $n$
+in $\lambda$ and so there are, at most, $n$ different eigenvalues.
+
+Next, the eigenvectors, one eigenvalue at a time. For $\lambda=5$ the
+equation $(A-5I)\mathbf{e}=\mathbf{0}$ is
+\begin{equation}
+  \begin{pmatrix}-1&1\\2&-2\end{pmatrix}\begin{pmatrix}e_1\\e_2\end{pmatrix}=\begin{pmatrix}0\\0\end{pmatrix}
+\end{equation}
+which is the two equations $-e_1+e_2=0$ and $2e_1-2e_2=0$. These are
+the same equation, the second is the first multiplied by minus two,
+and this isn't a mistake or a coincidence: we chose $\lambda$ to make
+the matrix singular and this is what a singular matrix looks like. So
+there is one equation, $e_2=e_1$, for two unknowns; we are free to
+pick $e_1=1$, giving
+\begin{equation}
+  \mathbf{e}=\begin{pmatrix}1\\1\end{pmatrix}
+\end{equation}
+but $(2,2)^{\mathsf T}$ or $(-3,-3)^{\mathsf T}$ would be just as
+good, an eigenvector is really a direction and any non-zero multiple
+of an eigenvector is an eigenvector with the same eigenvalue. For
+$\lambda=2$ we have
+\begin{equation}
+  \begin{pmatrix}2&1\\2&1\end{pmatrix}\begin{pmatrix}e_1\\e_2\end{pmatrix}=\begin{pmatrix}0\\0\end{pmatrix}
+\end{equation}
+so, again, there is only one equation, $2e_1+e_2=0$, and picking
+$e_1=1$ gives $e_2=-2$. So the recipe is: solve the characteristic
+equation for the eigenvalues, then, for each eigenvalue, put it back
+into $(A-\lambda I)\mathbf{e}=\mathbf{0}$, expect to find fewer
+equations than unknowns, and pick a solution.
+
+There are two quick checks on the eigenvalues. Their sum is the sum of
+the diagonal entries of the matrix, the \textsl{trace}, here
+$5+2=4+3$, and their product is the determinant, here $5\times
+2=4\times 3-1\times 2$. The second of these connects back to solving
+equations: the determinant is zero exactly when one of the eigenvalues
+is zero. The singular matrix $B$ from the last section has
+characteristic equation $\lambda^2-5\lambda=0$, so its eigenvalues are
+five and zero, and the eigenvector with eigenvalue zero is
+$(2,-1)^{\mathsf T}$, the vector we found that $B$ sends to zero. A
+singular matrix is one that has a direction it squashes completely.
+
+\textbf{What are they for?} The eigenvectors make it easy to see what
+a matrix does; we won't fully go into it here but it is sometimes
+useful to think of a matrix as being made out of its
+eigenvectors.. Our two eigenvectors are linearly independent, so they
+form a basis and any vector can be written as a linear combination of
+them. For example, to write $(3,0)^{\mathsf T}$ this way we need
+$\alpha$ and $\beta$ with
+\begin{equation}
+  \alpha\begin{pmatrix}1\\1\end{pmatrix}+\beta\begin{pmatrix}1\\-2\end{pmatrix}=\begin{pmatrix}3\\0\end{pmatrix}
+\end{equation}
+which is a pair of linear equations, $\alpha+\beta=3$ and
+$\alpha-2\beta=0$, with solution $\alpha=2$ and $\beta=1$. Since $A$
+respects linear combinations and just multiplies each eigenvector by
+its eigenvalue
+\begin{equation}
+  A\begin{pmatrix}3\\0\end{pmatrix}=2\times 5\begin{pmatrix}1\\1\end{pmatrix}+1\times 2\begin{pmatrix}1\\-2\end{pmatrix}=\begin{pmatrix}12\\6\end{pmatrix}
+\end{equation}
+which you can check by multiplying out directly. So, if we describe
+vectors by how much of each eigenvector they contain, the matrix
+stops mixing things up and just multiplies each amount by a number;
+this is what diagonalization, described in the PCA notes, is doing.
+It also makes it clear what happens if $A$ is applied again and
+again
+\begin{equation}
+  A^k\begin{pmatrix}3\\0\end{pmatrix}=2\times 5^k\begin{pmatrix}1\\1\end{pmatrix}+2^k\begin{pmatrix}1\\-2\end{pmatrix}
+\end{equation}
+and, since $5^k$ grows much faster than $2^k$, after a few steps the
+answer points almost exactly along $(1,1)^{\mathsf T}$, the
+eigenvector with the largest eigenvalue. The same thing is behind the
+behaviour of gradient descent on a quadratic loss, where each step
+multiplies the error by a matrix and the eigenvalues of that matrix
+decide whether the error shrinks, how quickly, and how big the step
+size $\eta$ can be before it grows instead.
+
+One last remark. The matrix $A$ above is not symmetric and its
+eigenvectors are not at right angles: $(1,1)^{\mathsf T}$ and
+$(1,-2)^{\mathsf T}$ have dot product $1-2=-1$. The matrix $B$ is
+symmetric, its eigenvectors are $(1,2)^{\mathsf T}$ and
+$(2,-1)^{\mathsf T}$, and their dot product is $2-2=0$. This always
+happens: a symmetric matrix has real eigenvalues, and eigenvectors
+with different eigenvalues are at right angles to each other. It is
+why PCA works so neatly, a covariance matrix is symmetric and so its
+eigenvectors give a set of perpendicular axes. On a computer
+\texttt{numpy.linalg.eig(A)} returns the eigenvalues and unit-length
+eigenvectors, with the eigenvectors as the columns of a matrix, and
+\texttt{numpy.linalg.eigh(A)} does the same for a symmetric matrix,
+making use of the symmetry.
+
+\end{document}
